@@ -2,7 +2,8 @@
 name = "pprint-currency"
 version = "0.1.0"
 edition = "2024"
-description = "固定小数点の整数を、ロケールの書式（区切り・小数点・通貨記号）で高速に文字列にする"
+rust-version = "1.85"
+description = "Formats fixed-point numbers represented as integers with locale-specific separators and currency symbols"
 repository = "https://github.com/kshkss/pprint-currency"
 license = "MIT"
 exclude = [".github"]
@@ -12,7 +13,6 @@ categories = ["value-formatting", "internationalization", "localization", "no-st
 [features]
 # 速い経路（特殊化）の有無。どれを切っても出力は同じで、切った分は遅い経路（FBL 方式）で処理される。
 # 速い経路を通るのは「区切り方」「minimumGroupingDigits（区切る場合）」「小数桁数」がすべて有効なときだけ。
-# features は足し算なので、一部だけ使うなら default-features = false にして必要なものを並べる。
 default = [
     "group-3", "group-indian",
     "min-group-1", "min-group-2",
@@ -46,3 +46,6 @@ hypertext = { version = "0.12.1", optional = true, default-features = false, fea
 
 [dev-dependencies]
 serde_json = "1"
+
+[package.metadata.docs.rs]
+all-features = true
