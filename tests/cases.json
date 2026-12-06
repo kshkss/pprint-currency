@@ -1,0 +1,465 @@
+{
+  "number": [
+    {
+      "name": "ja",
+      "source": "cldr",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "pattern": "#,##0.###",
+      "expect": [[0, "0"], [-5, "-5"], [1234567, "1,234,567"]]
+    },
+    {
+      "name": "en d=2",
+      "source": "cldr",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "minus_sign": "-" },
+      "pattern": "#,##0.###",
+      "expect": [
+        [5, "0.05"],
+        [-123456, "-1,234.56"],
+        [9223372036854775807, "92,233,720,368,547,758.07"],
+        [-9223372036854775808, "-92,233,720,368,547,758.08"]
+      ]
+    },
+    {
+      "name": "en-IN d=2",
+      "source": "cldr",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 2], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "minus_sign": "-" },
+      "pattern": "#,##,##0.###",
+      "expect": [[12345, "123.45"], [123456789, "12,34,567.89"], [-5, "-0.05"]]
+    },
+    {
+      "name": "fr d=2",
+      "source": "cldr",
+      "params": { "decimal": ",", "group": " ", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "minus_sign": "-" },
+      "pattern": "#,##0.###",
+      "expect": [[5, "0,05"], [123456, "1 234,56"], [-123456789, "-1 234 567,89"]]
+    },
+    {
+      "name": "de-AT d=3",
+      "source": "cldr",
+      "params": { "decimal": ",", "group": " ", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 3, "minus_sign": "-" },
+      "pattern": "#,##0.###",
+      "expect": [[1234567, "1 234,567"], [-5, "-0,005"]]
+    },
+    {
+      "name": "sv d=2",
+      "source": "cldr",
+      "params": { "decimal": ",", "group": " ", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "minus_sign": "−" },
+      "pattern": "#,##0.###",
+      "expect": [[123456, "1 234,56"], [-123456, "−1 234,56"]]
+    },
+    {
+      "name": "he d=2",
+      "source": "cldr",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "minus_sign": "‎-" },
+      "pattern": "#,##0.###",
+      "expect": [[123456, "1,234.56"], [-123456, "‎-1,234.56"]]
+    },
+    {
+      "name": "es",
+      "source": "cldr",
+      "params": { "decimal": ",", "group": ".", "grouping": [3, 3], "min_grouping": 2, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "pattern": "#,##0.###",
+      "expect": [[1234, "1234"], [-1234, "-1234"], [12345, "12.345"], [-1234567, "-1.234.567"]]
+    },
+    {
+      "name": "pt-PT d=1",
+      "source": "cldr",
+      "params": { "decimal": ",", "group": " ", "grouping": [3, 3], "min_grouping": 2, "min_int_digits": 1, "frac_digits": 1, "minus_sign": "-" },
+      "pattern": "#,##0.###",
+      "expect": [[12345, "1234,5"], [123456, "12 345,6"]]
+    },
+
+    {
+      "name": "grouping 1",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [1, 1], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "pattern": "#,0",
+      "expect": [[1, "1"], [12, "1,2"], [-1234567890123456789, "-1,2,3,4,5,6,7,8,9,0,1,2,3,4,5,6,7,8,9"]]
+    },
+    {
+      "name": "grouping 2",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [2, 2], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "pattern": "#,#0",
+      "expect": [[99, "99"], [100, "1,00"], [1234567890123456789, "1,23,45,67,89,01,23,45,67,89"]]
+    },
+    {
+      "name": "grouping 4",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [4, 4], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "minus_sign": "-" },
+      "pattern": "#,###0",
+      "expect": [[999999, "9999.99"], [1000000, "1,0000.00"], [1234567890123456789, "1,2345,6789,0123,4567.89"]]
+    },
+    {
+      "name": "grouping 5",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [5, 5], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[12345, "12345"], [1234567890123456789, "1234,56789,01234,56789"]]
+    },
+    {
+      "name": "grouping 6",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [6, 6], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[1234567890123456789, "1,234567,890123,456789"]]
+    },
+    {
+      "name": "grouping 7",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [7, 7], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[1234567890123456789, "12345,6789012,3456789"]]
+    },
+    {
+      "name": "grouping 8",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [8, 8], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[1234567890123456789, "123,45678901,23456789"]]
+    },
+    {
+      "name": "grouping 9",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [9, 9], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[1234567890123456789, "1,234567890,123456789"]]
+    },
+    {
+      "name": "grouping 10",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [10, 10], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[1234567890123456789, "123456789,0123456789"]]
+    },
+    {
+      "name": "grouping 11",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [11, 11], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[1234567890123456789, "12345678,90123456789"]]
+    },
+    {
+      "name": "grouping 12",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [12, 12], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[1234567890123456789, "1234567,890123456789"]]
+    },
+    {
+      "name": "grouping 13",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [13, 13], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[1234567890123456789, "123456,7890123456789"]]
+    },
+    {
+      "name": "grouping 14",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [14, 14], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[1234567890123456789, "12345,67890123456789"]]
+    },
+    {
+      "name": "grouping 15",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [15, 15], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[1234567890123456789, "1234,567890123456789"]]
+    },
+    {
+      "name": "grouping 16",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [16, 16], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[1234567890123456789, "123,4567890123456789"]]
+    },
+    {
+      "name": "grouping 17",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [17, 17], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[1234567890123456789, "12,34567890123456789"]]
+    },
+    {
+      "name": "grouping 18",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [18, 18], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[1234567890123456789, "1,234567890123456789"]]
+    },
+    {
+      "name": "grouping 19",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [19, 19], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[1234567890123456789, "1234567890123456789"], [-9223372036854775808, "-9223372036854775808"]]
+    },
+    {
+      "name": "grouping 19 min_int_digits 25",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [19, 19], "min_grouping": 1, "min_int_digits": 25, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[5, "000000,0000000000000000005"], [-1234567890123456789, "-000000,1234567890123456789"]]
+    },
+    {
+      "name": "grouping (2, 3)",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [2, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "pattern": "#,###,#0",
+      "expect": [[12345, "123,45"], [1234567890123456789, "12,345,678,901,234,567,89"]]
+    },
+    {
+      "name": "grouping (3, 4)",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 4], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "pattern": "#,####,##0",
+      "expect": [[1234567, "1234,567"], [1234567890123456789, "1234,5678,9012,3456,789"]]
+    },
+    {
+      "name": "grouping (4, 3)",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [4, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "pattern": "#,###,###0",
+      "expect": [[1234567, "123,4567"], [1234567890123456789, "123,456,789,012,345,6789"]]
+    },
+    {
+      "name": "grouping (19, 1) min_int_digits 25",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [19, 1], "min_grouping": 1, "min_int_digits": 25, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[1234567890123456789, "0,0,0,0,0,0,1234567890123456789"]]
+    },
+    {
+      "name": "grouping (1, 19)",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [1, 19], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[12, "1,2"], [1234567890123456789, "123456789012345678,9"]]
+    },
+    {
+      "name": "#,##,##,##0",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 2], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "pattern": "#,##,##,##0",
+      "expect": [[123456789, "12,34,56,789"]]
+    },
+    {
+      "name": "#,##0 d=2",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "minus_sign": "-" },
+      "pattern": "#,##0",
+      "expect": [[123456, "1,234.56"]]
+    },
+
+    {
+      "name": "min_grouping 3",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 3, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[12345, "12345"], [123456, "123,456"]]
+    },
+    {
+      "name": "min_grouping 4",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 4, "min_int_digits": 1, "frac_digits": 2, "minus_sign": "-" },
+      "expect": [[12345600, "123456.00"], [123456700, "1,234,567.00"]]
+    },
+    {
+      "name": "min_grouping 10 (3, 2)",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 2], "min_grouping": 10, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[123456789012, "123456789012"], [1234567890123, "12,34,56,78,90,123"]]
+    },
+    {
+      "name": "min_grouping 16",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 16, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[123456789012345678, "123456789012345678"], [1234567890123456789, "1,234,567,890,123,456,789"]]
+    },
+    {
+      "name": "min_grouping 17",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 17, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[9223372036854775807, "9223372036854775807"]]
+    },
+    {
+      "name": "min_grouping 255",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [1, 1], "min_grouping": 255, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[-9223372036854775808, "-9223372036854775808"]]
+    },
+
+    {
+      "name": "frac_digits 19",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 19, "minus_sign": "-" },
+      "pattern": "#,##0.###",
+      "expect": [
+        [0, "0.0000000000000000000"],
+        [5, "0.0000000000000000005"],
+        [9223372036854775807, "0.9223372036854775807"],
+        [-9223372036854775808, "-0.9223372036854775808"]
+      ]
+    },
+    {
+      "name": "min_int_digits 4",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 4, "frac_digits": 2, "minus_sign": "-" },
+      "pattern": "0,000.##",
+      "expect": [[0, "0,000.00"], [-5, "-0,000.05"], [123456, "1,234.56"], [1234567, "12,345.67"]]
+    },
+    {
+      "name": "min_int_digits 25",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 25, "frac_digits": 0, "minus_sign": "-" },
+      "expect": [[5, "0,000,000,000,000,000,000,000,005"]]
+    },
+
+    {
+      "name": "empty group and decimal",
+      "source": "edge",
+      "params": { "decimal": "", "group": "", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "minus_sign": "-" },
+      "pattern": "#,##0.###",
+      "expect": [[-5, "-005"], [123456789, "123456789"]]
+    },
+    {
+      "name": "empty minus sign",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "" },
+      "pattern": "#,##0",
+      "expect": [[-1234, "1,234"], [1234, "1,234"]]
+    },
+    {
+      "name": "group same as decimal",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ".", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "minus_sign": "-" },
+      "pattern": "#,##0.###",
+      "expect": [[123456, "1.234.56"]]
+    },
+    {
+      "name": "multibyte group (2, 2)",
+      "source": "edge",
+      "params": { "decimal": ",", "group": " ", "grouping": [2, 2], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "minus_sign": "−" },
+      "pattern": "#,#0",
+      "expect": [[1234567, "1 23 45 67"], [-9223372036854775808, "−9 22 33 72 03 68 54 77 58 08"]]
+    },
+    {
+      "name": "long parts",
+      "source": "edge",
+      "params": {
+        "decimal": "<decimal-separator-decimal-separator>",
+        "group": "・・・・・・・・・・",
+        "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2,
+        "minus_sign": "ここに負の値であることを示すとても長い文字列が入ります。これは負符号の代わりです："
+      },
+      "expect": [
+        [-123456789, "ここに負の値であることを示すとても長い文字列が入ります。これは負符号の代わりです：1・・・・・・・・・・234・・・・・・・・・・567<decimal-separator-decimal-separator>89"],
+        [5, "0<decimal-separator-decimal-separator>05"]
+      ]
+    }
+  ],
+
+  "currency": [
+    {
+      "name": "ja JPY",
+      "source": "cldr",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0, "positive_prefix": "￥", "positive_suffix": "", "negative_prefix": "-￥", "negative_suffix": "" },
+      "pattern": { "pattern": "¤#,##0.00", "currency_symbol": "￥", "minus_sign": "-" },
+      "expect": [
+        [0, "￥0"],
+        [1234567, "￥1,234,567"],
+        [-1234567, "-￥1,234,567"],
+        [9223372036854775807, "￥9,223,372,036,854,775,807"],
+        [-9223372036854775808, "-￥9,223,372,036,854,775,808"]
+      ]
+    },
+    {
+      "name": "en USD",
+      "source": "cldr",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "positive_prefix": "$", "positive_suffix": "", "negative_prefix": "-$", "negative_suffix": "" },
+      "pattern": { "pattern": "¤#,##0.00", "currency_symbol": "$", "minus_sign": "-" },
+      "expect": [[5, "$0.05"], [-5, "-$0.05"], [123456, "$1,234.56"]]
+    },
+    {
+      "name": "en USD accounting",
+      "source": "cldr",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "positive_prefix": "$", "positive_suffix": "", "negative_prefix": "($", "negative_suffix": ")" },
+      "pattern": { "pattern": "¤#,##0.00;(¤#,##0.00)", "currency_symbol": "$", "minus_sign": "-" },
+      "expect": [[123456, "$1,234.56"], [-123456, "($1,234.56)"]]
+    },
+    {
+      "name": "fr EUR",
+      "source": "cldr",
+      "params": { "decimal": ",", "group": " ", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "positive_prefix": "", "positive_suffix": " €", "negative_prefix": "-", "negative_suffix": " €" },
+      "pattern": { "pattern": "#,##0.00 ¤", "currency_symbol": "€", "minus_sign": "-" },
+      "expect": [[123456, "1 234,56 €"], [-123456, "-1 234,56 €"]]
+    },
+    {
+      "name": "de EUR",
+      "source": "cldr",
+      "params": { "decimal": ",", "group": ".", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "positive_prefix": "", "positive_suffix": " €", "negative_prefix": "-", "negative_suffix": " €" },
+      "pattern": { "pattern": "#,##0.00 ¤", "currency_symbol": "€", "minus_sign": "-" },
+      "expect": [[5, "0,05 €"], [-123456, "-1.234,56 €"]]
+    },
+    {
+      "name": "de-AT EUR",
+      "source": "cldr",
+      "params": { "decimal": ",", "group": ".", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "positive_prefix": "€ ", "positive_suffix": "", "negative_prefix": "-€ ", "negative_suffix": "" },
+      "pattern": { "pattern": "¤ #,##0.00", "currency_symbol": "€", "minus_sign": "-" },
+      "expect": [[123456, "€ 1.234,56"], [-123456, "-€ 1.234,56"]]
+    },
+    {
+      "name": "de-CH CHF",
+      "source": "cldr",
+      "params": { "decimal": ".", "group": "'", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "positive_prefix": "CHF ", "positive_suffix": "", "negative_prefix": "CHF-", "negative_suffix": "" },
+      "pattern": { "pattern": "¤ #,##0.00;¤-#,##0.00", "currency_symbol": "CHF", "minus_sign": "-" },
+      "expect": [[123456, "CHF 1'234.56"], [-123456, "CHF-1'234.56"]]
+    },
+    {
+      "name": "sv SEK",
+      "source": "cldr",
+      "params": { "decimal": ",", "group": " ", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "positive_prefix": "", "positive_suffix": " kr", "negative_prefix": "−", "negative_suffix": " kr" },
+      "pattern": { "pattern": "#,##0.00 ¤", "currency_symbol": "kr", "minus_sign": "−" },
+      "expect": [[123456, "1 234,56 kr"], [-123456, "−1 234,56 kr"]]
+    },
+    {
+      "name": "he ILS",
+      "source": "cldr",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "positive_prefix": "‏", "positive_suffix": " ‏₪", "negative_prefix": "‏‎-", "negative_suffix": " ‏₪" },
+      "pattern": { "pattern": "‏#,##0.00 ‏¤;‏-#,##0.00 ‏¤", "currency_symbol": "₪", "minus_sign": "‎-" },
+      "expect": [[123456, "‏1,234.56 ‏₪"], [-123456, "‏‎-1,234.56 ‏₪"]]
+    },
+    {
+      "name": "en-IN INR",
+      "source": "cldr",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 2], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "positive_prefix": "₹", "positive_suffix": "", "negative_prefix": "-₹", "negative_suffix": "" },
+      "pattern": { "pattern": "¤#,##,##0.00", "currency_symbol": "₹", "minus_sign": "-" },
+      "expect": [[123456700, "₹12,34,567.00"], [-123456789, "-₹12,34,567.89"]]
+    },
+    {
+      "name": "es EUR",
+      "source": "cldr",
+      "params": { "decimal": ",", "group": ".", "grouping": [3, 3], "min_grouping": 2, "min_int_digits": 1, "frac_digits": 2, "positive_prefix": "", "positive_suffix": " €", "negative_prefix": "-", "negative_suffix": " €" },
+      "pattern": { "pattern": "#,##0.00 ¤", "currency_symbol": "€", "minus_sign": "-" },
+      "expect": [[123456, "1234,56 €"], [-1234567, "-12.345,67 €"]]
+    },
+    {
+      "name": "pt-PT EUR",
+      "source": "cldr",
+      "params": { "decimal": ",", "group": " ", "grouping": [3, 3], "min_grouping": 2, "min_int_digits": 1, "frac_digits": 2, "positive_prefix": "", "positive_suffix": " €", "negative_prefix": "-", "negative_suffix": " €" },
+      "pattern": { "pattern": "#,##0.00 ¤", "currency_symbol": "€", "minus_sign": "-" },
+      "expect": [[123456, "1234,56 €"], [1234567, "12 345,67 €"]]
+    },
+
+    {
+      "name": "empty negative prefix and suffix",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "positive_prefix": "$", "positive_suffix": "", "negative_prefix": "", "negative_suffix": "" },
+      "expect": [[123456, "$1,234.56"], [-123456, "1,234.56"]]
+    },
+    {
+      "name": "negative subpattern with U+2212 and other grouping",
+      "source": "edge",
+      "params": { "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 2, "positive_prefix": "", "positive_suffix": "", "negative_prefix": "−", "negative_suffix": "" },
+      "pattern": { "pattern": "#,##0;-#,##,##0", "currency_symbol": "$", "minus_sign": "−" },
+      "expect": [[-123456789, "−1,234,567.89"]]
+    },
+    {
+      "name": "long prefixes and suffixes",
+      "source": "edge",
+      "params": {
+        "decimal": ".", "group": ",", "grouping": [3, 3], "min_grouping": 1, "min_int_digits": 1, "frac_digits": 0,
+        "positive_prefix": "お支払い金額（税込み・送料込み・手数料込み）：",
+        "positive_suffix": " 円（日本円）",
+        "negative_prefix": "返金額（税込み・送料込み・手数料込み）：▲",
+        "negative_suffix": " 円（日本円）・お問い合わせはカスタマーサポートまでご連絡ください"
+      },
+      "expect": [
+        [1234567, "お支払い金額（税込み・送料込み・手数料込み）：1,234,567 円（日本円）"],
+        [-5, "返金額（税込み・送料込み・手数料込み）：▲5 円（日本円）・お問い合わせはカスタマーサポートまでご連絡ください"]
+      ]
+    }
+  ]
+}
