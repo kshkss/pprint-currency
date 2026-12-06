@@ -23,9 +23,6 @@ rustc-ice-*.txt
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 
-# 生成物（tools/gen.py と tools/golden.js で作る）
-/tests/cldr_params.json
-/tests/golden.json
 __pycache__/
 
 .serena

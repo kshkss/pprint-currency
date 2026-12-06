@@ -195,6 +195,28 @@ impl<'a> NumberFormat<'a> {
     /// - there is no number part (such as `#,##0`, which contains a `0`): [`PatternError::NoDigits`]
     /// - the number part has no `,`, or a part is out of range (the same conditions as
     ///   [`NumberFormat::new`]): [`PatternError::Format`], wrapping a [`FormatError`]
+    ///
+    /// ```
+    /// use pprint_currency::{FormatError, NumberFormat, NumberPattern, PatternError};
+    ///
+    /// let p = |pattern| NumberPattern {
+    ///     pattern,
+    ///     decimal: ".".into(),
+    ///     group: ",".into(),
+    ///     minus_sign: "-".into(),
+    ///     min_grouping: 1,
+    ///     frac_digits: 2,
+    /// };
+    /// assert_eq!(
+    ///     NumberFormat::from_pattern(p("#,##0%")).unwrap_err(),
+    ///     PatternError::Unexpected { ch: '%', pos: 5 }
+    /// );
+    /// // No `,`, so no grouping size
+    /// assert_eq!(
+    ///     NumberFormat::from_pattern(p("#0.###")).unwrap_err(),
+    ///     PatternError::Format(FormatError::GroupingZero)
+    /// );
+    /// ```
     pub fn from_pattern(p: NumberPattern<'a>) -> Result<Self, PatternError> {
         let mut s = Scanner::new(p.pattern);
         let (grouping, min_int_digits) = s.number()?;
@@ -228,6 +250,29 @@ impl<'a> CurrencyFormat<'a> {
     /// - there is no number part (such as `#,##0`, which contains a `0`): [`PatternError::NoDigits`]
     /// - the number part has no `,`, or a part is out of range (the same conditions as
     ///   [`CurrencyFormat::new`]): [`PatternError::Format`], wrapping a [`FormatError`]
+    ///
+    /// ```
+    /// use pprint_currency::{CurrencyFormat, CurrencyPattern, FormatError, PatternError};
+    ///
+    /// let p = |pattern| CurrencyPattern {
+    ///     pattern,
+    ///     currency_symbol: "$".into(),
+    ///     decimal: ".".into(),
+    ///     group: ",".into(),
+    ///     minus_sign: "-".into(),
+    ///     min_grouping: 1,
+    ///     frac_digits: 2,
+    /// };
+    /// assert_eq!(
+    ///     CurrencyFormat::from_pattern(p("'USD #,##0.00")).unwrap_err(),
+    ///     PatternError::UnterminatedQuote
+    /// );
+    /// // No `,`, so no grouping size
+    /// assert_eq!(
+    ///     CurrencyFormat::from_pattern(p("¤#0.00")).unwrap_err(),
+    ///     PatternError::Format(FormatError::GroupingZero)
+    /// );
+    /// ```
     pub fn from_pattern(p: CurrencyPattern<'a>) -> Result<Self, PatternError> {
         let (symbol, minus) = (&*p.currency_symbol, &*p.minus_sign);
         let mut s = Scanner::new(p.pattern);

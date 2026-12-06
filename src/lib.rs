@@ -249,6 +249,11 @@ pub use crate::pattern::{CurrencyPattern, NumberPattern, PatternError};
 #[cfg(feature = "hypertext")]
 pub use crate::hypertext::{Formatted, Html};
 
+// README のコード例を doctest として実行する
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
+
 use crate::kernel::{
     Fwd, GROUP2, GROUP3, INDIAN, Kernel, MIN_GROUP1, MIN_GROUP2, MIN_GROUP3, Raw, count_digits,
     grouped32, grouped64,
