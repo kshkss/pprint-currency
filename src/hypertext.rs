@@ -34,6 +34,7 @@ impl Encoding for Html {}
 ///     group: ",".into(),
 ///     grouping: 3.into(),
 ///     min_grouping: 1,
+///     min_int_digits: 1,
 ///     frac_digits: 0,
 ///     positive_prefix: "￥".into(),
 ///     positive_suffix: "".into(),
@@ -75,13 +76,14 @@ impl<'a> NumberFormat<'a> {
             escape(self.minus_sign),
         );
         NumberFormat {
-            max_len: max_len(minus_sign.len(), &group, &decimal),
+            max_len: max_len(minus_sign.len(), &group, &decimal, self.min_int, self.frac),
             decimal,
             group,
             minus_sign,
             primary: self.primary,
             secondary: self.secondary,
             min_grouping: self.min_grouping,
+            min_int: self.min_int,
             frac: self.frac,
             kernel: self.kernel,
             encoding: PhantomData,
@@ -105,6 +107,7 @@ impl<'a> CurrencyFormat<'a> {
     ///     group: ",".into(),
     ///     grouping: 3.into(),
     ///     min_grouping: 1,
+    ///     min_int_digits: 1,
     ///     frac_digits: 0,
     ///     positive_prefix: "<".into(),
     ///     positive_suffix: ">".into(),
@@ -121,7 +124,13 @@ impl<'a> CurrencyFormat<'a> {
         let [np, ns] = self.nonneg_affix.map(escape);
         let [gp, gs] = self.neg_affix.map(escape);
         CurrencyFormat {
-            max_len: max_len(affix_len([&np, &ns], [&gp, &gs]), &group, &decimal),
+            max_len: max_len(
+                affix_len([&np, &ns], [&gp, &gs]),
+                &group,
+                &decimal,
+                self.min_int,
+                self.frac,
+            ),
             decimal,
             group,
             nonneg_affix: [np, ns],
@@ -129,6 +138,7 @@ impl<'a> CurrencyFormat<'a> {
             primary: self.primary,
             secondary: self.secondary,
             min_grouping: self.min_grouping,
+            min_int: self.min_int,
             frac: self.frac,
             kernel: self.kernel,
             encoding: PhantomData,

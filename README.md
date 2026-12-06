@@ -14,6 +14,7 @@ let jpy = CurrencyFormat::new(CurrencyParams {
     group: ",".into(),
     grouping: 3.into(),
     min_grouping: 1,
+    min_int_digits: 1,
     frac_digits: 0,
     positive_prefix: "￥".into(),
     positive_suffix: "".into(),
