@@ -18,9 +18,18 @@ jobs:
           components: rustfmt, clippy
       - run: cargo fmt --check
       - run: cargo clippy --all-features --all-targets -- -D warnings
-      - run: cargo test
-      - run: cargo test --no-default-features
       - run: cargo test --all-features
+      - run: cargo test --no-default-features
+
+  # docs.rs と同じ設定（nightly、--cfg docsrs）でドキュメントを作り、警告をエラーにする
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - run: cargo doc --all-features --no-deps
+        env:
+          RUSTDOCFLAGS: --cfg docsrs -D warnings
 
   # no_std（alloc あり）のターゲットで、feature のすべての組み合わせがビルドできることを確かめる
   no-std:
