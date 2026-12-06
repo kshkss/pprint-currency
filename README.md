@@ -1,8 +1,10 @@
 # pprint-currency
 Pretty printer for currency and number on Rust
 
-整数型（`i32` / `i64`）で表した固定小数点数を、ロケールの書式（桁区切り・小数点・通貨記号などの前後の文字列）で文字列にする。
-書式の部品は直接指定するか、書式文字列（例: `"¤#,##0.00"`）と記号で指定する。`no_std`（`alloc` が必要）で使える。
+Formats fixed-point numbers represented as integers (`i32` / `i64`) with locale-specific grouping
+separators, decimal separators and prefixes and suffixes such as currency symbols. The parts of a
+format are given either directly or as a pattern (such as `"¤#,##0.00"`) and the symbols to put in it.
+The crate is `no_std` (it requires `alloc`).
 
 ```rust
 use pprint_currency::{CurrencyFormat, CurrencyParams};
@@ -23,25 +25,29 @@ jpy.write_i64(&mut s, -1234567);
 assert_eq!(s, "-￥1,234,567");
 ```
 
-使い方と制限は [API ドキュメント](https://docs.rs/pprint-currency) にある。
+Usage and limitations are described in the [API documentation](https://docs.rs/pprint-currency).
 
 ## Features
 
-feature `hypertext` を有効にすると、[hypertext](https://crates.io/crates/hypertext) のテンプレートに値を直接書き出せる。
+With the `hypertext` feature, values can be written directly into
+[hypertext](https://crates.io/crates/hypertext) templates.
 
 ```sh
 cargo add pprint-currency --features hypertext
 ```
 
-区切りの幅・`min_grouping`・小数桁数の組み合わせごとに、専用の処理を入れるかどうかを features で選べる。
-どれを選んでも出力は同じで、専用の処理が無い組み合わせは汎用の処理で書き出す。feature の一覧は API ドキュメントにある。
+Cargo features select which combinations of grouping size, `min_grouping` and number of fraction
+digits get a specialized code path. The output is the same whichever features are enabled;
+combinations without a specialized code path are written by the generic code path. The list of
+features is in the API documentation.
 
 ```sh
-# 例: 3 桁区切り・min_grouping 1・通貨の小数 0 桁と 2 桁だけに専用の処理を入れる
+# Example: specialized code paths only for grouping by 3, min_grouping 1,
+# and currencies with 0 or 2 fraction digits
 cargo add pprint-currency --no-default-features --features group-3,min-group-1,currency-frac-0,currency-frac-2
 ```
 
-## テスト
+## Testing
 
 ```sh
 python3 tools/gen.py <root> ja en en-IN de de-CH de-AT fr es sv he pt-PT > tests/cldr_params.json
@@ -49,12 +55,14 @@ node tools/golden.js <root> ja en en-IN de de-CH de-AT fr es sv he pt-PT > tests
 cargo test --release && cargo test
 ```
 
-`tests/cldr_params.json` と `tests/golden.json`（Node の Intl.NumberFormat の出力、約 23MB）は生成物なのでリポジトリに含めていない。
-無いときは Intl との照合テストは何もせずに終わる（参照実装との比較テストは常に動く）。
-Node が持つ CLDR のバージョンと cldr-json のバージョンを揃えること
-（Node 22.23.4 は CLDR 48.0 で、cldr-json 48.2.0 と一致した。48.0.0 とは RSD の小数桁数が違った）。
+`tests/cldr_params.json` and `tests/golden.json` (the output of Node's `Intl.NumberFormat`, about
+23 MB) are generated files and are not in the repository. Without them, the tests that compare
+against `Intl` do nothing (the tests that compare against the reference implementation always run).
+The CLDR version in Node must match the version of cldr-json
+(Node 22.23.4 has CLDR 48.0, which matched cldr-json 48.2.0; cldr-json 48.0.0 differed in the number
+of fraction digits of RSD).
 
-速度の目安: `cargo run --release --example bench`
+To get a rough idea of the speed: `cargo run --release --example bench`
 
 ## Acknowledgements
 

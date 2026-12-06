@@ -7,14 +7,18 @@ use alloc::vec::Vec;
 
 use crate::{CurrencyFormat, CurrencyParams, FormatError, Grouping, NumberFormat, NumberParams};
 
-/// 数値の書式文字列と、そこに入れる記号。[`NumberFormat::from_pattern`] に渡す。
+/// A number pattern and the symbols to put in it, passed to [`NumberFormat::from_pattern`].
 ///
-/// 書式文字列は区切りの幅を決める。中の `.` と `,` はプレースホルダで、それぞれ `decimal`（小数点）と
-/// `group`（桁区切り）に置き換わる。負の数は `minus_sign` の後に数値部を続けたものになる。
+/// The pattern sets the grouping size. In it, `.` and `,` are placeholders, replaced by `decimal`
+/// (the decimal separator) and `group` (the grouping separator). A negative value is written as
+/// `minus_sign` followed by the number part.
 ///
-/// 書けるのは数値部（例: `"#,##0.###"`）だけで、前後の文字や負の数の書式（`;` 以降）は書けない。
-/// 数値部の `#` と `0` の扱いと並び順の制限は [`CurrencyPattern`] と同じ。小数部の桁数は書式文字列ではなく `frac_digits` で決まる。数値部に `,` が無い書式文字列（例: `"#0.###"`）は
-/// 区切りの幅が決まらないので、[`PatternError::Format`]`(`[`FormatError::GroupingZero`]`)` になる。
+/// The pattern can contain only a number part, such as `"#,##0.###"`; a prefix, a suffix or a
+/// negative pattern (after `;`) is not allowed. `#` and `0` in the number part, and the order they
+/// must appear in, work as in [`CurrencyPattern`]. The number of fraction digits comes from
+/// `frac_digits`, not from the pattern. A pattern whose number part has no `,`, such as `"#0.###"`,
+/// does not define a grouping size and fails with
+/// [`PatternError::Format`]`(`[`FormatError::GroupingZero`]`)`.
 ///
 /// ```
 /// use pprint_currency::{NumberFormat, NumberPattern};
@@ -32,57 +36,66 @@ use crate::{CurrencyFormat, CurrencyParams, FormatError, Grouping, NumberFormat,
 /// ```
 #[derive(Debug, Clone)]
 pub struct NumberPattern<'a> {
-    /// 書式文字列（例: `"#,##0.###"`）。
+    /// The pattern, such as `"#,##0.###"`.
     pub pattern: &'a str,
-    /// `.` の位置に入れる小数点。
+    /// The decimal separator, which replaces `.`.
     pub decimal: Cow<'a, str>,
-    /// `,` の位置に入れる桁区切り。
+    /// The grouping separator, which replaces `,`.
     pub group: Cow<'a, str>,
-    /// 負の数の先頭に付ける負符号。
+    /// The minus sign written before negative values.
     pub minus_sign: Cow<'a, str>,
-    /// 整数部がこの桁数＋第1グループの幅以上のときだけ区切る。1 以上。
+    /// Groups the integer part only when it has at least this many digits plus the primary group
+    /// size. At least 1.
     pub min_grouping: u8,
-    /// 小数桁数（値のスケール）。19 以下。
+    /// The number of fraction digits (the scale of the value). At most 19.
     pub frac_digits: u8,
 }
 
-/// 通貨の書式文字列と、そこに入れる記号。[`CurrencyFormat::from_pattern`] に渡す。
+/// A currency pattern and the symbols to put in it, passed to [`CurrencyFormat::from_pattern`].
 ///
-/// 書式文字列は、区切りの幅と、数値部の前後に付ける文字を決める。たとえば `"#,##0.00 ¤"` は、数値部
-/// `#,##0.00` の後ろに、空白と通貨記号 ` ¤` を付ける書式になる。数値部の `#` と `0` はどちらも 1 桁を表し、
-/// `,` は桁区切りの位置を表す。整数部 `#,##0` では、最後の `,` より右に 3 桁（`##0`）あるので、
-/// 3 桁ごとに区切る。インド式のように右端とそれより左で幅が違うときは、`#,##,##0` のように書く
-/// （右端 3 桁、それより左は 2 桁）。この書式に小数点 `","`、桁区切り `"."`、
-/// 通貨記号 `"€"` を入れると、小数 2 桁の 123456 は `1.234,56 €` になる。
+/// The pattern sets the grouping size and the characters before and after the number part. For
+/// example, `"#,##0.00 ¤"` puts a space and the currency symbol (` ¤`) after the number part
+/// `#,##0.00`. In the number part, `#` and `0` each stand for one digit, and `,` marks where a
+/// grouping separator goes. The integer part `#,##0` has three digits (`##0`) after its last `,`,
+/// so digits are grouped by threes. When the rightmost group differs in size from the groups to its
+/// left, as in Indian grouping, write `#,##,##0` (3 digits on the right, 2 to the left). Filled with
+/// the decimal separator `","`, the grouping separator `"."` and the currency symbol `"€"`, this
+/// pattern writes 123456 with 2 fraction digits as `1.234,56 €`.
 ///
-/// 書式文字列の中には、書式を指定する文字として解釈され、書いたとおりには出ない文字がある。
-/// その文字と意味は次のとおり。
+/// Some characters in a pattern are pattern characters: they specify the format and are not
+/// written as they are. These characters and their meanings are:
 ///
-/// - `#`・`0`・`,`・`.`: 数値部（例: `#,##0.00`）を作る。`,` は桁区切りの位置、`.` は小数点の位置を表し、
-///   出力ではそれぞれ `group`（桁区切り）と `decimal`（小数点）に置き換わる。
-/// - `-`: `minus_sign`（負符号）に置き換わる。
-/// - `¤`: `currency_symbol`（通貨記号）に置き換わる。いくつ続いても（`¤¤` など）1 つの通貨記号になる。
-/// - `;`: 正の数の書式と負の数の書式を区切る。
-/// - `'`: 囲んだ文字をエスケープする。
-/// - `%`・`‰`・`E`・`*`・`+`・`@`・`1`〜`9`: 書けない。書くと必ず [`PatternError::Unexpected`] になる。
+/// - `#`, `0`, `,`, `.`: make up the number part, such as `#,##0.00`. `,` marks where the grouping
+///   separator goes and `.` where the decimal separator goes; in the output they are replaced by
+///   `group` and `decimal`.
+/// - `-`: replaced by `minus_sign`.
+/// - `¤`: replaced by `currency_symbol`. A run of them, such as `¤¤`, is a single currency symbol.
+/// - `;`: separates the positive pattern from the negative pattern.
+/// - `'`: quotes characters.
+/// - `%`, `‰`, `E`, `*`, `+`, `@`, `1` to `9`: not supported. They always fail with
+///   [`PatternError::Unexpected`].
 ///
-/// これら以外の文字は、空白も含めて書いたとおりに出る。
+/// All other characters, including spaces, are written as they are.
 ///
-/// 書式を指定する文字を書いたとおりに出すには、`'` で囲んでエスケープする。たとえば `'%'` は `%`、
-/// `'¤'` は `¤` という文字になる。`'` 自体は、囲みの外でも中でも `''` と書く。
+/// To write a pattern character as it is, quote it with `'`. For example, `'%'` is written as `%`,
+/// and `'¤'` as `¤`. A `'` itself is written as `''`, both inside and outside quotes.
 ///
-/// 数値部では `#` と `0` を区別しない。どちらも区切りの幅を数えるための 1 桁にすぎず、`0` を並べても
-/// 0 で埋めることはない（`"0,000"` でも、小数 0 桁の 5 は `0,005` ではなく `5` になる）。ただし並び順には
-/// 制限があり、整数部では `#` を `0` より前に書いて `0` を 1 つ以上含め、小数部では `0` を `#` より前に書く
-/// （例: `"#,##0.0#"`）。この順に合わない書式文字列（例: `"#,#0#"`、`"#,##0.#0"`、`"#,##"`）はエラーになる。
-/// 小数部の桁数は書式文字列ではなく `frac_digits` で決まる。数値部に `,` が無い書式文字列（例: `"¤#0.00"`）は
-/// 区切りの幅が決まらないので、[`PatternError::Format`]`(`[`FormatError::GroupingZero`]`)` になる。
+/// The number part does not distinguish `#` from `0`. Each only counts as one digit for the grouping
+/// size, and a run of `0`s does not pad with zeros: even with `"0,000"`, 5 with no fraction digits is
+/// written as `5`, not `0,005`. The order is restricted, though. In the integer part, `#` must come
+/// before `0`, and there must be at least one `0`. In the fraction part, `0` must come before `#`,
+/// as in `"#,##0.0#"`. Patterns that break this order, such as `"#,#0#"`, `"#,##0.#0"` and `"#,##"`,
+/// fail. The number of fraction digits comes from `frac_digits`, not from the pattern. A pattern
+/// whose number part has no `,`, such as `"¤#0.00"`, does not define a grouping size and fails with
+/// [`PatternError::Format`]`(`[`FormatError::GroupingZero`]`)`.
 ///
-/// `;` の後に負の数の書式を書ける（例: `"¤#,##0.00;(¤#,##0.00)"`）。負の数の書式からは前後の文字だけを使い、
-/// 区切りの幅は正の数の書式から取る。`;` が無ければ、負の数は `minus_sign` の後に正の数の書式を続けたものになる。
+/// A negative pattern can follow `;`, as in `"¤#,##0.00;(¤#,##0.00)"`. Only its prefix and suffix
+/// are used; the grouping size comes from the positive pattern. Without `;`, a negative value is
+/// written as `minus_sign` followed by the positive pattern.
 ///
-/// `¤` には `currency_symbol` がそのまま入り、記号と数字の間に空白は足されない。空白が要るときは、
-/// 書式文字列（例: `"¤ #,##0.00"`）か通貨記号（例: `"USD "`）に含める。
+/// `¤` is replaced by `currency_symbol` as it is, and no space is added between the symbol and the
+/// digits. If a space is needed, put it in the pattern (such as `"¤ #,##0.00"`) or in the currency
+/// symbol (such as `"USD "`).
 ///
 /// ```
 /// use pprint_currency::{CurrencyFormat, CurrencyPattern};
@@ -102,34 +115,36 @@ pub struct NumberPattern<'a> {
 /// ```
 #[derive(Debug, Clone)]
 pub struct CurrencyPattern<'a> {
-    /// 書式文字列（例: `"#,##0.00 ¤"`、`"¤#,##0.00;(¤#,##0.00)"`）。
+    /// The pattern, such as `"#,##0.00 ¤"` or `"¤#,##0.00;(¤#,##0.00)"`.
     pub pattern: &'a str,
-    /// `¤` の位置に入れる通貨記号。
+    /// The currency symbol, which replaces `¤`.
     pub currency_symbol: Cow<'a, str>,
-    /// `.` の位置に入れる小数点。
+    /// The decimal separator, which replaces `.`.
     pub decimal: Cow<'a, str>,
-    /// `,` の位置に入れる桁区切り。
+    /// The grouping separator, which replaces `,`.
     pub group: Cow<'a, str>,
-    /// `-` の位置に入れる負符号。`;` が無い書式文字列では、負の数の先頭にも付く。
+    /// The minus sign, which replaces `-`. Without a negative pattern, it is also written before
+    /// negative values.
     pub minus_sign: Cow<'a, str>,
-    /// 整数部がこの桁数＋第1グループの幅以上のときだけ区切る。1 以上。
+    /// Groups the integer part only when it has at least this many digits plus the primary group
+    /// size. At least 1.
     pub min_grouping: u8,
-    /// 小数桁数（値のスケール）。19 以下。
+    /// The number of fraction digits (the scale of the value). At most 19.
     pub frac_digits: u8,
 }
 
-/// 書式文字列から書式を作れなかったときのエラー。
+/// The error returned when a format cannot be built from a pattern.
 ///
-/// [`NumberFormat::from_pattern`] / [`CurrencyFormat::from_pattern`] が返す。
+/// Returned by [`NumberFormat::from_pattern`] / [`CurrencyFormat::from_pattern`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PatternError {
-    /// 書式文字列に解釈できない文字 `ch` がある。`pos` は書式文字列の中のバイト位置。
+    /// The pattern contains the unsupported character `ch` at byte offset `pos`.
     Unexpected { ch: char, pos: usize },
-    /// 書式文字列の `'` が閉じていない。
+    /// A `'` in the pattern is not closed.
     UnterminatedQuote,
-    /// 書式文字列に数値部（`0` を含む `#,##0` のような部分）が無い。
+    /// The pattern has no number part (such as `#,##0`, which contains a `0`).
     NoDigits,
-    /// 区切りの幅か、渡した値が範囲外。
+    /// The grouping size or a given part is out of range.
     Format(FormatError),
 }
 
@@ -162,18 +177,20 @@ impl From<FormatError> for PatternError {
 }
 
 impl<'a> NumberFormat<'a> {
-    /// 書式文字列から数値の書式を作る。
+    /// Creates a number format from a pattern.
     ///
-    /// 書式文字列の規則は [`NumberPattern`] にある。
+    /// The pattern rules are described in [`NumberPattern`].
     ///
     /// # Errors
     ///
-    /// - 解釈できない文字がある（`%`、指数の `E`、パディングの `*`、数値部の後ろの文字など）:
-    ///   [`PatternError::Unexpected`]
-    /// - `'` が閉じていない: [`PatternError::UnterminatedQuote`]
-    /// - 数値部（`0` を含む `#,##0` のような部分）が無い: [`PatternError::NoDigits`]
-    /// - 数値部に `,` が無い、または値が範囲外（[`NumberFormat::new`] と同じ条件）:
-    ///   [`PatternError::Format`]（中身は [`FormatError`]）
+    /// Returns an error if:
+    ///
+    /// - the pattern contains an unsupported character (`%`, `E` for exponents, `*` for padding,
+    ///   any character after the number part, and so on): [`PatternError::Unexpected`]
+    /// - a `'` is not closed: [`PatternError::UnterminatedQuote`]
+    /// - there is no number part (such as `#,##0`, which contains a `0`): [`PatternError::NoDigits`]
+    /// - the number part has no `,`, or a part is out of range (the same conditions as
+    ///   [`NumberFormat::new`]): [`PatternError::Format`], wrapping a [`FormatError`]
     pub fn from_pattern(p: NumberPattern<'a>) -> Result<Self, PatternError> {
         let mut s = Scanner::new(p.pattern);
         let grouping = s.number()?;
@@ -192,17 +209,20 @@ impl<'a> NumberFormat<'a> {
 }
 
 impl<'a> CurrencyFormat<'a> {
-    /// 書式文字列から通貨の書式を作る。
+    /// Creates a currency format from a pattern.
     ///
-    /// 書式文字列の規則は [`CurrencyPattern`] にある。
+    /// The pattern rules are described in [`CurrencyPattern`].
     ///
     /// # Errors
     ///
-    /// - 解釈できない文字がある（`%`、指数の `E`、パディングの `*` など）: [`PatternError::Unexpected`]
-    /// - `'` が閉じていない: [`PatternError::UnterminatedQuote`]
-    /// - 数値部（`0` を含む `#,##0` のような部分）が無い: [`PatternError::NoDigits`]
-    /// - 数値部に `,` が無い、または値が範囲外（[`CurrencyFormat::new`] と同じ条件）:
-    ///   [`PatternError::Format`]（中身は [`FormatError`]）
+    /// Returns an error if:
+    ///
+    /// - the pattern contains an unsupported character (`%`, `E` for exponents, `*` for padding,
+    ///   and so on): [`PatternError::Unexpected`]
+    /// - a `'` is not closed: [`PatternError::UnterminatedQuote`]
+    /// - there is no number part (such as `#,##0`, which contains a `0`): [`PatternError::NoDigits`]
+    /// - the number part has no `,`, or a part is out of range (the same conditions as
+    ///   [`CurrencyFormat::new`]): [`PatternError::Format`], wrapping a [`FormatError`]
     pub fn from_pattern(p: CurrencyPattern<'a>) -> Result<Self, PatternError> {
         let (symbol, minus) = (&*p.currency_symbol, &*p.minus_sign);
         let mut s = Scanner::new(p.pattern);

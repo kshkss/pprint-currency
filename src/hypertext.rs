@@ -10,18 +10,20 @@ use hypertext::{Buffer, Renderable, context::Node};
 
 use crate::{CurrencyFormat, Encoding, NumberFormat, affix_len, max_len, sealed};
 
-/// 部品を HTML の本文向けにエスケープした符号化。
+/// The encoding whose parts are escaped for HTML element content.
 ///
-/// この符号化の書式は [`NumberFormat::encode_html`] / [`CurrencyFormat::encode_html`] で作る。
-/// 書き出した文字列は要素の本文に入れるためのもので、属性値には使えない。
+/// Formats with this encoding are made by [`NumberFormat::encode_html`] /
+/// [`CurrencyFormat::encode_html`]. What they write is meant for element content and cannot be used
+/// in attribute values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Html;
 impl sealed::Sealed for Html {}
 impl Encoding for Html {}
 
-/// HTML 用の書式と値の組。hypertext のテンプレートに埋め込める [`Renderable`]。
+/// An HTML format paired with a value, a [`Renderable`] that can be embedded in hypertext templates.
 ///
-/// この `struct` は、[`Html`] の書式の `with_i32` / `with_i64` で作る。
+/// This `struct` is created by the `with_i32` / `with_i64` methods of a format with the [`Html`]
+/// encoding.
 ///
 /// ```
 /// use hypertext::prelude::*;
@@ -61,10 +63,11 @@ fn escape(s: Cow<'_, str>) -> Cow<'_, str> {
 }
 
 impl<'a> NumberFormat<'a> {
-    /// 部品（小数点・桁区切り・負符号）を HTML の本文向けにエスケープした書式に変換する。
+    /// Converts the format into one whose parts (decimal separator, grouping separator, minus sign)
+    /// are escaped for HTML element content.
     ///
-    /// エスケープの規則は hypertext の本文と同じで、`&`・`<`・`>` を文字参照にする。
-    /// エスケープはこの変換のときだけ行い、書き出すときには行わない。
+    /// The escaping follows hypertext's rules for element content: `&`, `<` and `>` become character
+    /// references. It is done only in this conversion, not when values are written.
     pub fn encode_html(self) -> NumberFormat<'a, Html> {
         let (decimal, group, minus_sign) = (
             escape(self.decimal),
@@ -87,10 +90,11 @@ impl<'a> NumberFormat<'a> {
 }
 
 impl<'a> CurrencyFormat<'a> {
-    /// 部品（小数点・桁区切り・前後の文字列）を HTML の本文向けにエスケープした書式に変換する。
+    /// Converts the format into one whose parts (decimal separator, grouping separator, prefixes and
+    /// suffixes) are escaped for HTML element content.
     ///
-    /// エスケープの規則は hypertext の本文と同じで、`&`・`<`・`>` を文字参照にする。
-    /// エスケープはこの変換のときだけ行い、書き出すときには行わない。
+    /// The escaping follows hypertext's rules for element content: `&`, `<` and `>` become character
+    /// references. It is done only in this conversion, not when values are written.
     ///
     /// ```
     /// use hypertext::prelude::*;
@@ -135,12 +139,14 @@ impl<'a> CurrencyFormat<'a> {
 macro_rules! impl_renderable {
     ($($Format:ident)*) => {$(
         impl<'a> $Format<'a, Html> {
-            /// 値（小数桁数をスケールとする整数）と組にして、テンプレートに埋め込めるようにする。
+            /// Pairs the format with a value (an integer scaled by the number of fraction digits) so
+            /// that it can be embedded in a template.
             pub fn with_i32(&self, value: i32) -> Formatted<'_, Self, i32> {
                 Formatted { format: self, value }
             }
 
-            /// 値（小数桁数をスケールとする整数）と組にして、テンプレートに埋め込めるようにする。
+            /// Pairs the format with a value (an integer scaled by the number of fraction digits) so
+            /// that it can be embedded in a template.
             pub fn with_i64(&self, value: i64) -> Formatted<'_, Self, i64> {
                 Formatted { format: self, value }
             }

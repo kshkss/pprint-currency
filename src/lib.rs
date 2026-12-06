@@ -1,10 +1,12 @@
-//! 整数型で表した固定小数点数を、ロケールの書式（区切り・小数点・記号）で文字列にする。
+//! Formats fixed-point numbers represented as integers with locale-specific separators and symbols.
 //!
-//! 書式には、数値用の [`NumberFormat`] と通貨用の [`CurrencyFormat`] がある。数値の書式は小数点・桁区切り・
-//! 負符号で決まり、通貨の書式はそれに加えて、正の値と負の値それぞれの前後に付ける文字列（通貨記号や括弧など）で決まる。
-//! 書式は、部品を直接指定する [`NumberParams`] / [`CurrencyParams`] からも、書式文字列と記号を指定する
-//! [`NumberPattern`] / [`CurrencyPattern`] からも作れる。値の検証は書式を作るときに済むので、
-//! 書き出すときにエラーは起きない。
+//! There are two kinds of format: [`NumberFormat`] for plain numbers and [`CurrencyFormat`] for
+//! currency amounts. A number format is defined by a decimal separator, a grouping separator and a
+//! minus sign. A currency format is defined by the same separators plus a prefix and a suffix
+//! (a currency symbol, parentheses and so on) for positive values and another pair for negative
+//! values. A format is built either from its parts, given as [`NumberParams`] / [`CurrencyParams`],
+//! or from a pattern and the symbols to put in it, given as [`NumberPattern`] / [`CurrencyPattern`].
+//! The parts are validated when the format is built, so writing a value never fails.
 //!
 //! ```
 //! use pprint_currency::{CurrencyFormat, CurrencyParams};
@@ -26,9 +28,10 @@
 //! # Ok::<(), pprint_currency::FormatError>(())
 //! ```
 //!
-//! # 値の表し方
+//! # Representing values
 //!
-//! 値は、小数桁数（`frac_digits`）をスケールとする整数（`i32` / `i64`）で渡す。数字は ASCII（`0`〜`9`）で書き出す。
+//! A value is passed as an integer (`i32` / `i64`) scaled by the number of fraction digits
+//! (`frac_digits`). Digits are written in ASCII (`0` to `9`).
 //!
 //! ```
 //! use pprint_currency::{FormatError, NumberFormat, NumberParams};
@@ -42,11 +45,11 @@
 //!     minus_sign: "-".into(),
 //! };
 //! let f = NumberFormat::new(de.clone())?;
-//! // 小数 2 桁なので、1234.56 は 123456、0.05 は 5 で渡す
+//! // With 2 fraction digits, 1234.56 is passed as 123456 and 0.05 as 5
 //! assert_eq!(f.format_i64(123456), "1.234,56");
 //! assert_eq!(f.format_i32(5), "0,05");
 //!
-//! // 小数桁数は 19 まで
+//! // Up to 19 fraction digits
 //! let too_many = NumberParams {
 //!     frac_digits: 20,
 //!     ..de
@@ -58,11 +61,11 @@
 //! # Ok::<(), FormatError>(())
 //! ```
 //!
-//! # 桁区切り
+//! # Digit grouping
 //!
-//! 桁区切りの幅は [`Grouping`] で指定する。3 桁区切りのほかに、インド式のように右端のグループと
-//! それより左のグループで幅を変えることもできる。`min_grouping` を使うと、整数部の桁数が少ないときは
-//! 区切らないようにできる。
+//! The grouping size is given as a [`Grouping`]. Besides grouping by thousands, the rightmost group
+//! can have a different size from the groups to its left, as in Indian grouping. With `min_grouping`,
+//! short integer parts are left ungrouped.
 //!
 //! ```
 //! use pprint_currency::{FormatError, NumberFormat, NumberParams};
@@ -80,7 +83,8 @@
 //!     "12,34,567"
 //! );
 //!
-//! // 整数部が min_grouping＋右端のグループの幅（2＋3 = 5）桁以上のときだけ区切る
+//! // Grouped only when the integer part has at least
+//! // min_grouping + primary group size (2 + 3 = 5) digits
 //! let mg2 = NumberFormat::new(NumberParams {
 //!     grouping: 3.into(),
 //!     min_grouping: 2,
@@ -89,7 +93,7 @@
 //! assert_eq!(mg2.format_i64(1234), "1234");
 //! assert_eq!(mg2.format_i64(12345), "12,345");
 //!
-//! // グループ幅は 1〜19、min_grouping は 1 以上
+//! // Group sizes are 1 to 19, and min_grouping is at least 1
 //! let err = |p| NumberFormat::new(p).unwrap_err();
 //! assert_eq!(
 //!     err(NumberParams {
@@ -115,12 +119,14 @@
 //! # Ok::<(), FormatError>(())
 //! ```
 //!
-//! # 書式文字列から作る
+//! # Building formats from patterns
 //!
-//! 区切りの幅と通貨の前後の文字列は、書式文字列（例: `"¤#,##0.00"`）でも指定できる。書式文字列の中の
-//! `.`・`,`・`-`・`¤` はプレースホルダで、そこに入れる小数点・桁区切り・負符号・通貨記号は
-//! [`NumberPattern`] / [`CurrencyPattern`] で一緒に渡す。書けるのは数値部と前後の文字、
-//! 通貨では負の数の書式（`;` 以降）だけ。書式文字列の詳しい規則は [`CurrencyPattern`] にある。
+//! The grouping size and the prefix and suffix of a currency format can also be given as a pattern
+//! such as `"¤#,##0.00"`. In a pattern, `.`, `,`, `-` and `¤` are placeholders, and the decimal
+//! separator, grouping separator, minus sign and currency symbol that replace them are passed along
+//! in [`NumberPattern`] / [`CurrencyPattern`]. A pattern can contain only a number part and its prefix
+//! and suffix, plus, for currencies, a negative pattern after `;`. The full rules are in
+//! [`CurrencyPattern`].
 //!
 //! ```
 //! use pprint_currency::{CurrencyFormat, CurrencyPattern, PatternError};
@@ -138,21 +144,22 @@
 //! assert_eq!(usd.format_i64(123456), "USD1,234.56");
 //! assert_eq!(usd.format_i64(-123456), "(USD1,234.56)");
 //!
-//! // 通貨記号と数字の間に空白は自動では入らない。空白が要るときは書式文字列か通貨記号に含める
+//! // No space is added between the currency symbol and the digits;
+//! // put one in the pattern or in the currency symbol if needed
 //! let spaced = CurrencyFormat::from_pattern(CurrencyPattern {
 //!     pattern: "¤ #,##0.00",
 //!     ..p.clone()
 //! })?;
 //! assert_eq!(spaced.format_i64(123456), "USD 1,234.56");
 //!
-//! // 小数桁数は書式文字列ではなく frac_digits で決まる
+//! // The number of fraction digits comes from frac_digits, not from the pattern
 //! let no_frac = CurrencyFormat::from_pattern(CurrencyPattern {
 //!     pattern: "¤#,##0",
 //!     ..p.clone()
 //! })?;
 //! assert_eq!(no_frac.format_i64(123456), "USD1,234.56");
 //!
-//! // パーセント・指数・パディングなどは書けない
+//! // Percent, exponent, padding and similar are not supported
 //! let percent = CurrencyFormat::from_pattern(CurrencyPattern {
 //!     pattern: "#,##0%",
 //!     ..p
@@ -164,12 +171,13 @@
 //! # Ok::<(), PatternError>(())
 //! ```
 //!
-//! # HTML テンプレートに埋め込む
+//! # Embedding in HTML templates
 //!
-//! feature `hypertext` を有効にすると、[hypertext](https://crates.io/crates/hypertext) のテンプレートに
-//! 値を埋め込める。書式を `encode_html` で変換すると、部品（小数点・桁区切り・前後の文字列など）を
-//! HTML 用にエスケープした書式になる。エスケープはこの変換のときに一度だけ行う。`with_i32` / `with_i64` で
-//! 値と組にしたもの（`Formatted`）はテンプレートのバッファへ直接書き出すので、中間の `String` を作らない。
+//! With the `hypertext` feature, values can be embedded in [hypertext](https://crates.io/crates/hypertext)
+//! templates. `encode_html` converts a format into one whose parts (decimal separator, grouping
+//! separator, prefix and suffix and so on) are escaped for HTML. The escaping happens once, in this
+//! conversion. A value paired with such a format by `with_i32` / `with_i64` (a `Formatted`) is written
+//! directly into the template's buffer, without an intermediate `String`.
 //!
 //! ```
 //! # #[cfg(feature = "hypertext")] {
@@ -194,26 +202,28 @@
 //! # }
 //! ```
 //!
-//! 書き出せるのは要素の本文だけで、属性値には使えない。
+//! Values can be written only into element content, not into attribute values.
 //!
 //! # Crate features
 //!
-//! 区切りの幅・`min_grouping`・小数桁数の組み合わせによっては、専用の処理で速く書き出す。
-//! どの組み合わせに専用の処理を入れるかは、features で選べる。使わない組み合わせの feature を切ると、
-//! その専用の処理はコードに含まれない。
+//! Some combinations of grouping size, `min_grouping` and number of fraction digits are written by
+//! a specialized code path, which is faster. Cargo features select which combinations get one.
+//! Turning off a feature for a combination you do not use leaves its specialized code path out of
+//! the build.
 //!
-//! 専用の処理を使うのは、区切りの幅・`min_grouping`・小数桁数の feature がすべて有効なときだけ。
-//! それ以外の組み合わせは、汎用の処理で書き出すので遅くなる。どの features を選んでも出力は同じ。
+//! A specialized code path is used only when the features for the grouping size, `min_grouping` and
+//! number of fraction digits are all enabled. Other combinations are written by the generic code
+//! path, which is slower. The output is the same whichever features are enabled.
 //!
-//! | 種類 | feature | 既定 |
+//! | Kind | Features | Default |
 //! |---|---|---|
-//! | 区切り方 | `group-3`（3 桁）/ `group-indian`（3, 2）/ `group-2`（2 桁） | 3 桁・インド式 |
-//! | `min_grouping` | `min-group-1` / `min-group-2` / `min-group-3` | 1・2 |
-//! | 通貨の小数桁数 | `currency-frac-0` / `currency-frac-2` / `currency-frac-3` | 0・2 |
-//! | 数値の小数桁数 | `number-frac`（0〜8 桁をまとめて） | オン |
-//! | hypertext のテンプレートへの書き出し | `hypertext` | オフ |
+//! | Grouping size | `group-3` (3) / `group-indian` (3, 2) / `group-2` (2) | 3 and Indian |
+//! | `min_grouping` | `min-group-1` / `min-group-2` / `min-group-3` | 1 and 2 |
+//! | Fraction digits of currencies | `currency-frac-0` / `currency-frac-2` / `currency-frac-3` | 0 and 2 |
+//! | Fraction digits of numbers | `number-frac` (0 to 8 digits together) | on |
+//! | Writing into hypertext templates | `hypertext` | off |
 //!
-//! `no_std` の環境でも使える。ただし `alloc` が必要。
+//! This crate is `no_std`, but requires `alloc`.
 
 #![no_std]
 #![cfg_attr(docsrs, feature(doc_cfg))]
@@ -244,34 +254,35 @@ mod sealed {
     pub trait Sealed {}
 }
 
-/// 書式の部品（小数点・桁区切り・負符号・前後の文字列）の符号化を表す型。
+/// The encoding of a format's parts (decimal separator, grouping separator, minus sign, prefixes
+/// and suffixes).
 ///
-/// [`NumberFormat`] / [`CurrencyFormat`] の型引数 `E` に使う。部品をそのまま書き出す [`Plain`] と、
-/// feature `hypertext` で使える、HTML 用にエスケープ済みの `Html` がある。
-/// このトレイトはこのクレートの外では実装できない。
+/// Used as the type parameter `E` of [`NumberFormat`] / [`CurrencyFormat`]. The encodings are
+/// [`Plain`], which writes the parts as they are, and `Html`, available with the `hypertext` feature,
+/// whose parts are escaped for HTML. This trait cannot be implemented outside this crate.
 pub trait Encoding: sealed::Sealed + core::fmt::Debug + Clone + Copy {}
 
-/// 部品をそのまま書き出す符号化。
+/// The encoding that writes a format's parts as they are.
 ///
-/// `new` / `from_pattern` で作った書式は、この符号化になる。
+/// Formats built by `new` / `from_pattern` have this encoding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Plain;
 impl sealed::Sealed for Plain {}
 impl Encoding for Plain {}
 
-/// 書式の値が範囲外のときのエラー。
+/// The error returned when a part of a format is out of range.
 ///
-/// [`NumberFormat::new`] / [`CurrencyFormat::new`] が返す。`from_pattern` では
-/// [`PatternError::Format`] に入って返る。
+/// Returned by [`NumberFormat::new`] / [`CurrencyFormat::new`]. `from_pattern` returns it wrapped in
+/// [`PatternError::Format`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FormatError {
-    /// 小数桁数が 19 を超えている
+    /// The number of fraction digits is greater than 19.
     FracDigitsTooLarge,
-    /// minimumGroupingDigits が 0
+    /// `min_grouping` is 0.
     MinGroupingZero,
-    /// グループ幅が 0
+    /// A group size is 0.
     GroupingZero,
-    /// グループ幅が 19 を超えている
+    /// A group size is greater than 19.
     GroupingTooLarge,
 }
 
@@ -287,10 +298,11 @@ impl core::fmt::Display for FormatError {
 }
 impl core::error::Error for FormatError {}
 
-/// 桁区切りのグループの幅。
+/// The sizes of digit groups.
 ///
-/// 右端のグループ（第1グループ）と、それより左のグループ（第2グループ以降）の幅を持つ。
-/// `u8` から作ると全グループが同じ幅になり、`(u8, u8)` から作ると（第1グループ, 第2グループ以降）の幅になる。
+/// Holds the size of the rightmost group (the primary group) and the size of the groups to its left
+/// (the secondary groups). Converting from a `u8` gives all groups the same size, and converting from
+/// a `(u8, u8)` gives (primary, secondary) sizes.
 ///
 /// ```
 /// use pprint_currency::Grouping;
@@ -307,10 +319,11 @@ pub struct Grouping {
 }
 
 impl Grouping {
-    /// 第1グループ（右端）と第2グループ以降の幅から作る。
+    /// Creates a `Grouping` from the sizes of the primary (rightmost) and secondary groups.
     ///
-    /// `const` の中でも使える。各幅は 1〜19 で、範囲外の幅はここではなく、書式を作るとき（`new` / `from_pattern`）に
-    /// [`FormatError::GroupingZero`] / [`FormatError::GroupingTooLarge`] になる。
+    /// This can be used in a `const` context. Each size must be 1 to 19. A size out of range is not
+    /// rejected here but when a format is built (`new` / `from_pattern`), with
+    /// [`FormatError::GroupingZero`] / [`FormatError::GroupingTooLarge`].
     ///
     /// ```
     /// use pprint_currency::Grouping;
@@ -322,12 +335,12 @@ impl Grouping {
         Grouping { primary, secondary }
     }
 
-    /// 第1グループ（右端）の幅を返す。
+    /// Returns the size of the primary (rightmost) group.
     pub fn primary(&self) -> u8 {
         self.primary
     }
 
-    /// 第2グループ以降の幅を返す。
+    /// Returns the size of the secondary groups.
     pub fn secondary(&self) -> u8 {
         self.secondary
     }
@@ -348,29 +361,33 @@ impl From<(u8, u8)> for Grouping {
     }
 }
 
-/// 数値の書式の部品。[`NumberFormat::new`] に渡す。
+/// The parts of a number format, passed to [`NumberFormat::new`].
 ///
-/// 文字列の部品は [`Cow`] なので、`"-".into()` のような借用の文字列も、実行時に読み込んだ `String` も渡せる。
+/// The string parts are [`Cow`]s, so they accept both borrowed strings such as `"-".into()` and
+/// `String`s read at run time.
 #[derive(Debug, Clone)]
 pub struct NumberParams<'a> {
-    /// 小数点（例: `"."`、`","`）。
+    /// The decimal separator, such as `"."` or `","`.
     pub decimal: Cow<'a, str>,
-    /// 桁区切り（例: `","`、`"."`、`"\u{202f}"`）。
+    /// The grouping separator, such as `","`, `"."` or `"\u{202f}"`.
     pub group: Cow<'a, str>,
-    /// グループの幅（例: `3.into()`、インド式なら `(3, 2).into()`）。各幅は 1〜19。
+    /// The group sizes, such as `3.into()`, or `(3, 2).into()` for Indian grouping. Each size is 1 to 19.
     pub grouping: Grouping,
-    /// 整数部がこの桁数＋第1グループの幅以上のときだけ区切る。1 以上。
+    /// Groups the integer part only when it has at least this many digits plus the primary group
+    /// size. At least 1.
     pub min_grouping: u8,
-    /// 小数桁数（値のスケール）。19 以下。
+    /// The number of fraction digits (the scale of the value). At most 19.
     pub frac_digits: u8,
-    /// 負符号。負の値の前にだけ付ける。
+    /// The minus sign, written only before negative values.
     pub minus_sign: Cow<'a, str>,
 }
 
-/// 通貨の書式の部品。[`CurrencyFormat::new`] に渡す。
+/// The parts of a currency format, passed to [`CurrencyFormat::new`].
 ///
-/// 通貨記号、記号と数字の間の空白、負符号や括弧は、前後の文字列に含める。値が 0 以上なら `positive_*` が、
-/// 負なら `negative_*` が付く。文字列の部品は [`Cow`] なので、借用の文字列も `String` も渡せる。
+/// The currency symbol, any space between the symbol and the digits, and the minus sign or
+/// parentheses all go in the prefixes and suffixes. Values of 0 or more get `positive_*`, and
+/// negative values get `negative_*`. The string parts are [`Cow`]s, so they accept both borrowed
+/// strings and `String`s.
 ///
 /// ```
 /// use pprint_currency::{CurrencyFormat, CurrencyParams};
@@ -392,23 +409,24 @@ pub struct NumberParams<'a> {
 /// ```
 #[derive(Debug, Clone)]
 pub struct CurrencyParams<'a> {
-    /// 小数点。
+    /// The decimal separator.
     pub decimal: Cow<'a, str>,
-    /// 桁区切り。
+    /// The grouping separator.
     pub group: Cow<'a, str>,
-    /// グループの幅（例: `3.into()`、インド式なら `(3, 2).into()`）。各幅は 1〜19。
+    /// The group sizes, such as `3.into()`, or `(3, 2).into()` for Indian grouping. Each size is 1 to 19.
     pub grouping: Grouping,
-    /// 整数部がこの桁数＋第1グループの幅以上のときだけ区切る。1 以上。
+    /// Groups the integer part only when it has at least this many digits plus the primary group
+    /// size. At least 1.
     pub min_grouping: u8,
-    /// 小数桁数（値のスケール）。19 以下。
+    /// The number of fraction digits (the scale of the value). At most 19.
     pub frac_digits: u8,
-    /// 0 以上の値の前に付ける文字列（例: `"￥"`、`"$"`、`"CHF "`）。
+    /// The prefix for values of 0 or more, such as `"￥"`, `"$"` or `"CHF "`.
     pub positive_prefix: Cow<'a, str>,
-    /// 0 以上の値の後に付ける文字列（例: `""`、`" €"`）。
+    /// The suffix for values of 0 or more, such as `""` or `" €"`.
     pub positive_suffix: Cow<'a, str>,
-    /// 負の値の前に付ける文字列（例: `"-￥"`、`"CHF-"`、`"("`）。
+    /// The prefix for negative values, such as `"-￥"`, `"CHF-"` or `"("`.
     pub negative_prefix: Cow<'a, str>,
-    /// 負の値の後に付ける文字列（例: `""`、`" €"`、`")"`）。
+    /// The suffix for negative values, such as `""`, `" €"` or `")"`.
     pub negative_suffix: Cow<'a, str>,
 }
 
@@ -436,11 +454,12 @@ fn affix_len(nonneg: [&str; 2], neg: [&str; 2]) -> usize {
     (nonneg[0].len() + nonneg[1].len()).max(neg[0].len() + neg[1].len())
 }
 
-/// 数値の書式。値を、桁区切り・小数点・負符号の付いた文字列に書き出す。
+/// A number format, which writes values with a grouping separator, a decimal separator and a minus
+/// sign.
 ///
-/// [`NumberFormat::new`] で [`NumberParams`] から、または [`NumberFormat::from_pattern`] で書式文字列から作る。
-/// 値の検証は作るときに済んでいるので、書き出しは失敗しない。
-/// 型引数 `E` は部品の符号化で、既定は [`Plain`]。
+/// Built from [`NumberParams`] by [`NumberFormat::new`], or from a pattern by
+/// [`NumberFormat::from_pattern`]. The parts are validated when the format is built, so writing never
+/// fails. The type parameter `E` is the encoding of the parts and defaults to [`Plain`].
 ///
 /// ```
 /// use pprint_currency::{NumberFormat, NumberParams};
@@ -474,16 +493,16 @@ pub struct NumberFormat<'a, E: Encoding = Plain> {
 }
 
 impl<'a> NumberFormat<'a> {
-    /// 部品から数値の書式を作る。
+    /// Creates a number format from its parts.
     ///
     /// # Errors
     ///
-    /// 値が範囲外なら [`FormatError`] を返す。
+    /// Returns an error if a part is out of range:
     ///
-    /// - `frac_digits` が 19 を超える: [`FormatError::FracDigitsTooLarge`]
-    /// - `min_grouping` が 0: [`FormatError::MinGroupingZero`]
-    /// - `grouping` の幅に 0 がある: [`FormatError::GroupingZero`]
-    /// - `grouping` の幅に 19 を超えるものがある: [`FormatError::GroupingTooLarge`]
+    /// - `frac_digits` is greater than 19: [`FormatError::FracDigitsTooLarge`]
+    /// - `min_grouping` is 0: [`FormatError::MinGroupingZero`]
+    /// - a size in `grouping` is 0: [`FormatError::GroupingZero`]
+    /// - a size in `grouping` is greater than 19: [`FormatError::GroupingTooLarge`]
     pub fn new(p: NumberParams<'a>) -> Result<Self, FormatError> {
         if p.frac_digits > 19 {
             return Err(FormatError::FracDigitsTooLarge);
@@ -530,22 +549,24 @@ impl<'a> NumberFormat<'a> {
 }
 
 impl<E: Encoding> NumberFormat<'_, E> {
-    /// 小数桁数（値のスケール）を返す。
+    /// Returns the number of fraction digits (the scale of values).
     pub fn frac_digits(&self) -> u8 {
         self.frac
     }
 
-    /// `value` を書式どおりに `out` の末尾に追記する。
+    /// Appends `value`, formatted, to the end of `out`.
     ///
-    /// `value` は、小数桁数をスケールとする整数。`out` にもとからある内容は残る。
+    /// `value` is an integer scaled by the number of fraction digits. The existing contents of `out`
+    /// are kept.
     #[inline]
     pub fn write_i32(&self, out: &mut String, value: i32) {
         self.write_u32(out, value < 0, value.unsigned_abs())
     }
 
-    /// `value` を書式どおりに `out` の末尾に追記する。
+    /// Appends `value`, formatted, to the end of `out`.
     ///
-    /// `value` は、小数桁数をスケールとする整数。`out` にもとからある内容は残る。
+    /// `value` is an integer scaled by the number of fraction digits. The existing contents of `out`
+    /// are kept.
     ///
     /// ```
     /// use pprint_currency::{NumberFormat, NumberParams};
@@ -568,18 +589,18 @@ impl<E: Encoding> NumberFormat<'_, E> {
         self.write_u64(out, value < 0, value.unsigned_abs())
     }
 
-    /// `value` を書式どおりに書き出した、新しい `String` を返す。
+    /// Returns `value`, formatted, as a new `String`.
     ///
-    /// [`write_i32`](Self::write_i32) で空の `String` に書き出すのと同じ。
+    /// This is the same as writing into an empty `String` with [`write_i32`](Self::write_i32).
     pub fn format_i32(&self, value: i32) -> String {
         let mut s = String::new();
         self.write_i32(&mut s, value);
         s
     }
 
-    /// `value` を書式どおりに書き出した、新しい `String` を返す。
+    /// Returns `value`, formatted, as a new `String`.
     ///
-    /// [`write_i64`](Self::write_i64) で空の `String` に書き出すのと同じ。
+    /// This is the same as writing into an empty `String` with [`write_i64`](Self::write_i64).
     pub fn format_i64(&self, value: i64) -> String {
         let mut s = String::new();
         self.write_i64(&mut s, value);
@@ -733,11 +754,12 @@ impl<E: Encoding> NumberFormat<'_, E> {
     }
 }
 
-/// 通貨の書式。値を、桁区切り・小数点と前後の文字列（通貨記号など）の付いた文字列に書き出す。
+/// A currency format, which writes values with a grouping separator, a decimal separator and a
+/// prefix and suffix (such as a currency symbol).
 ///
-/// [`CurrencyFormat::new`] で [`CurrencyParams`] から、または [`CurrencyFormat::from_pattern`] で書式文字列から作る。
-/// 値の検証は作るときに済んでいるので、書き出しは失敗しない。
-/// 型引数 `E` は部品の符号化で、既定は [`Plain`]。
+/// Built from [`CurrencyParams`] by [`CurrencyFormat::new`], or from a pattern by
+/// [`CurrencyFormat::from_pattern`]. The parts are validated when the format is built, so writing
+/// never fails. The type parameter `E` is the encoding of the parts and defaults to [`Plain`].
 ///
 /// ```
 /// use pprint_currency::{CurrencyFormat, CurrencyParams};
@@ -777,16 +799,16 @@ pub struct CurrencyFormat<'a, E: Encoding = Plain> {
 }
 
 impl<'a> CurrencyFormat<'a> {
-    /// 部品から通貨の書式を作る。
+    /// Creates a currency format from its parts.
     ///
     /// # Errors
     ///
-    /// 値が範囲外なら [`FormatError`] を返す。
+    /// Returns an error if a part is out of range:
     ///
-    /// - `frac_digits` が 19 を超える: [`FormatError::FracDigitsTooLarge`]
-    /// - `min_grouping` が 0: [`FormatError::MinGroupingZero`]
-    /// - `grouping` の幅に 0 がある: [`FormatError::GroupingZero`]
-    /// - `grouping` の幅に 19 を超えるものがある: [`FormatError::GroupingTooLarge`]
+    /// - `frac_digits` is greater than 19: [`FormatError::FracDigitsTooLarge`]
+    /// - `min_grouping` is 0: [`FormatError::MinGroupingZero`]
+    /// - a size in `grouping` is 0: [`FormatError::GroupingZero`]
+    /// - a size in `grouping` is greater than 19: [`FormatError::GroupingTooLarge`]
     pub fn new(p: CurrencyParams<'a>) -> Result<Self, FormatError> {
         if p.frac_digits > 19 {
             return Err(FormatError::FracDigitsTooLarge);
@@ -841,22 +863,24 @@ impl<'a> CurrencyFormat<'a> {
 }
 
 impl<E: Encoding> CurrencyFormat<'_, E> {
-    /// 小数桁数（値のスケール）を返す。
+    /// Returns the number of fraction digits (the scale of values).
     pub fn frac_digits(&self) -> u8 {
         self.frac
     }
 
-    /// `value` を書式どおりに `out` の末尾に追記する。
+    /// Appends `value`, formatted, to the end of `out`.
     ///
-    /// `value` は、小数桁数をスケールとする整数。`out` にもとからある内容は残る。
+    /// `value` is an integer scaled by the number of fraction digits. The existing contents of `out`
+    /// are kept.
     #[inline]
     pub fn write_i32(&self, out: &mut String, value: i32) {
         self.write_u32(out, value < 0, value.unsigned_abs())
     }
 
-    /// `value` を書式どおりに `out` の末尾に追記する。
+    /// Appends `value`, formatted, to the end of `out`.
     ///
-    /// `value` は、小数桁数をスケールとする整数。`out` にもとからある内容は残る。
+    /// `value` is an integer scaled by the number of fraction digits. The existing contents of `out`
+    /// are kept.
     ///
     /// ```
     /// use pprint_currency::{CurrencyFormat, CurrencyParams};
@@ -882,18 +906,18 @@ impl<E: Encoding> CurrencyFormat<'_, E> {
         self.write_u64(out, value < 0, value.unsigned_abs())
     }
 
-    /// `value` を書式どおりに書き出した、新しい `String` を返す。
+    /// Returns `value`, formatted, as a new `String`.
     ///
-    /// [`write_i32`](Self::write_i32) で空の `String` に書き出すのと同じ。
+    /// This is the same as writing into an empty `String` with [`write_i32`](Self::write_i32).
     pub fn format_i32(&self, value: i32) -> String {
         let mut s = String::new();
         self.write_i32(&mut s, value);
         s
     }
 
-    /// `value` を書式どおりに書き出した、新しい `String` を返す。
+    /// Returns `value`, formatted, as a new `String`.
     ///
-    /// [`write_i64`](Self::write_i64) で空の `String` に書き出すのと同じ。
+    /// This is the same as writing into an empty `String` with [`write_i64`](Self::write_i64).
     pub fn format_i64(&self, value: i64) -> String {
         let mut s = String::new();
         self.write_i64(&mut s, value);
