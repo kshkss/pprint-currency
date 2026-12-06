@@ -80,12 +80,16 @@ pub struct NumberPattern<'a> {
 /// To write a pattern character as it is, quote it with `'`. For example, `'%'` is written as `%`,
 /// and `'¤'` as `¤`. A `'` itself is written as `''`, both inside and outside quotes.
 ///
-/// The number part does not distinguish `#` from `0`. Each only counts as one digit for the grouping
-/// size, and a run of `0`s does not pad with zeros: even with `"0,000"`, 5 with no fraction digits is
-/// written as `5`, not `0,005`. The order is restricted, though. In the integer part, `#` must come
-/// before `0`, and there must be at least one `0`. In the fraction part, `0` must come before `#`,
-/// as in `"#,##0.0#"`. Patterns that break this order, such as `"#,#0#"`, `"#,##0.#0"` and `"#,##"`,
-/// fail. The number of fraction digits comes from `frac_digits`, not from the pattern. A pattern
+/// In the number part, `#` and `0` each count as one digit for the grouping size. In the integer
+/// part, the number of `0`s is the minimum number of integer digits (`min_int_digits` in
+/// [`CurrencyParams`]): a shorter integer part is padded with leading zeros, which are grouped like
+/// other digits. With `"0,000"` and no fraction digits, 5 is written as `0,005`; with `"#,##0"`, as
+/// `5`. In the fraction part, `#` and `0` are not distinguished: the number of fraction digits comes
+/// from `frac_digits`, not from the pattern.
+///
+/// The order of `#` and `0` is restricted. In the integer part, `#` must come before `0`, and there
+/// must be at least one `0`. In the fraction part, `0` must come before `#`, as in `"#,##0.0#"`.
+/// Patterns that break this order, such as `"#,#0#"`, `"#,##0.#0"` and `"#,##"`, fail. A pattern
 /// whose number part has no `,`, such as `"¤#0.00"`, does not define a grouping size and fails with
 /// [`PatternError::Format`]`(`[`FormatError::GroupingZero`]`)`.
 ///
@@ -193,7 +197,7 @@ impl<'a> NumberFormat<'a> {
     ///   [`NumberFormat::new`]): [`PatternError::Format`], wrapping a [`FormatError`]
     pub fn from_pattern(p: NumberPattern<'a>) -> Result<Self, PatternError> {
         let mut s = Scanner::new(p.pattern);
-        let grouping = s.number()?;
+        let (grouping, min_int_digits) = s.number()?;
         if let Some((pos, ch)) = s.peek() {
             return Err(PatternError::Unexpected { ch, pos });
         }
@@ -202,6 +206,7 @@ impl<'a> NumberFormat<'a> {
             group: p.group,
             grouping,
             min_grouping: p.min_grouping,
+            min_int_digits,
             frac_digits: p.frac_digits,
             minus_sign: p.minus_sign,
         })?)
@@ -227,7 +232,7 @@ impl<'a> CurrencyFormat<'a> {
         let (symbol, minus) = (&*p.currency_symbol, &*p.minus_sign);
         let mut s = Scanner::new(p.pattern);
         let pos_prefix = s.affix(symbol, minus, Side::Prefix)?;
-        let grouping = s.number()?;
+        let (grouping, min_int_digits) = s.number()?;
         let pos_suffix = s.affix(symbol, minus, Side::Suffix)?;
         let (neg_prefix, neg_suffix) = if s.peek().is_some() {
             s.next(); // ';'
@@ -246,6 +251,7 @@ impl<'a> CurrencyFormat<'a> {
             group: p.group,
             grouping,
             min_grouping: p.min_grouping,
+            min_int_digits,
             frac_digits: p.frac_digits,
             positive_prefix: pos_prefix.into(),
             positive_suffix: pos_suffix.into(),
@@ -357,21 +363,21 @@ impl<'s> Scanner<'s> {
         }
     }
 
-    /// 数値部（`[#,]* 0 [0,]* ('.' 0* #*)?`）を読み、グループ幅を返す
-    fn number(&mut self) -> Result<Grouping, PatternError> {
+    /// 数値部（`[#,]* 0 [0,]* ('.' 0* #*)?`）を読み、グループ幅と整数部の最小桁数（`0` の数）を返す
+    fn number(&mut self) -> Result<(Grouping, u8), PatternError> {
         let start = self.pos;
-        let mut seen_zero = false;
+        let mut zeros: u8 = 0;
         while let Some((pos, c)) = self.peek() {
             match c {
-                '#' if !seen_zero => {}
-                '0' => seen_zero = true,
+                '#' if zeros == 0 => {}
+                '0' => zeros = zeros.saturating_add(1),
                 ',' => {}
                 '#' | '1'..='9' | '@' => return Err(PatternError::Unexpected { ch: c, pos }),
                 _ => break,
             }
             self.next();
         }
-        if !seen_zero {
+        if zeros == 0 {
             return Err(match self.peek() {
                 Some((pos, ch)) => PatternError::Unexpected { ch, pos },
                 None => PatternError::NoDigits,
@@ -393,7 +399,7 @@ impl<'s> Scanner<'s> {
                 self.next();
             }
         }
-        Ok(grouping(integer))
+        Ok((grouping(integer), zeros))
     }
 }
 

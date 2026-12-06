@@ -16,6 +16,7 @@
 //!     group: ",".into(),
 //!     grouping: 3.into(),
 //!     min_grouping: 1,
+//!     min_int_digits: 1,
 //!     frac_digits: 0,
 //!     positive_prefix: "￥".into(),
 //!     positive_suffix: "".into(),
@@ -41,6 +42,7 @@
 //!     group: ".".into(),
 //!     grouping: 3.into(),
 //!     min_grouping: 1,
+//!     min_int_digits: 1,
 //!     frac_digits: 2,
 //!     minus_sign: "-".into(),
 //! };
@@ -75,6 +77,7 @@
 //!     group: ",".into(),
 //!     grouping: (3, 2).into(),
 //!     min_grouping: 1,
+//!     min_int_digits: 1,
 //!     frac_digits: 0,
 //!     minus_sign: "-".into(),
 //! };
@@ -189,6 +192,7 @@
 //!     group: ",".into(),
 //!     grouping: 3.into(),
 //!     min_grouping: 1,
+//!     min_int_digits: 1,
 //!     frac_digits: 0,
 //!     positive_prefix: "￥".into(),
 //!     positive_suffix: "".into(),
@@ -280,6 +284,8 @@ pub enum FormatError {
     FracDigitsTooLarge,
     /// `min_grouping` is 0.
     MinGroupingZero,
+    /// `min_int_digits` is 0.
+    MinIntDigitsZero,
     /// A group size is 0.
     GroupingZero,
     /// A group size is greater than 19.
@@ -291,6 +297,7 @@ impl core::fmt::Display for FormatError {
         f.write_str(match self {
             FormatError::FracDigitsTooLarge => "frac_digits must be 19 or less",
             FormatError::MinGroupingZero => "min_grouping must be 1 or more",
+            FormatError::MinIntDigitsZero => "min_int_digits must be 1 or more",
             FormatError::GroupingZero => "grouping width must be 1 or more",
             FormatError::GroupingTooLarge => "grouping width must be 19 or less",
         })
@@ -376,6 +383,10 @@ pub struct NumberParams<'a> {
     /// Groups the integer part only when it has at least this many digits plus the primary group
     /// size. At least 1.
     pub min_grouping: u8,
+    /// The minimum number of integer digits. A shorter integer part is padded with leading zeros,
+    /// which are grouped and counted for `min_grouping` like other digits: with 4, 5 is written as
+    /// `0,005`. At least 1.
+    pub min_int_digits: u8,
     /// The number of fraction digits (the scale of the value). At most 19.
     pub frac_digits: u8,
     /// The minus sign, written only before negative values.
@@ -397,6 +408,7 @@ pub struct NumberParams<'a> {
 ///     group: ".".into(),
 ///     grouping: 3.into(),
 ///     min_grouping: 1,
+///     min_int_digits: 1,
 ///     frac_digits: 2,
 ///     positive_prefix: "".into(),
 ///     positive_suffix: " €".into(),
@@ -418,6 +430,10 @@ pub struct CurrencyParams<'a> {
     /// Groups the integer part only when it has at least this many digits plus the primary group
     /// size. At least 1.
     pub min_grouping: u8,
+    /// The minimum number of integer digits. A shorter integer part is padded with leading zeros,
+    /// which are grouped and counted for `min_grouping` like other digits: with 4, 5 is written as
+    /// `0,005`. At least 1.
+    pub min_int_digits: u8,
     /// The number of fraction digits (the scale of the value). At most 19.
     pub frac_digits: u8,
     /// The prefix for values of 0 or more, such as `"￥"`, `"$"` or `"CHF "`.
@@ -444,9 +460,10 @@ const CURRENCY_FAST_FRAC: u16 = (cfg!(feature = "currency-frac-0") as u16)
 const _: () = assert!(NUMBER_FAST_FRAC < 1 << 9 && CURRENCY_FAST_FRAC < 1 << 9);
 
 /// 1 回の書き出しで増えうる最大バイト数。`sign` は符号（数値なら負符号、通貨なら前後の文字列）の最大長
-fn max_len(sign: usize, group: &str, decimal: &str) -> usize {
-    // 数字は最大 20 桁（u64）＋0 の補い 1 桁。区切りは数字の数より少ない
-    sign + 21 + 20 * group.len() + decimal.len()
+fn max_len(sign: usize, group: &str, decimal: &str, min_int: u8, frac: u8) -> usize {
+    // 数字は最大 20 桁（u64）＋0 の補い 1 桁か、0 で埋めた最小桁数（整数部＋小数部）。区切りは数字の数より少ない
+    let digits = 21.max(min_int as usize + frac as usize);
+    sign + digits + digits * group.len() + decimal.len()
 }
 
 /// 通貨の前後の文字列の長さの最大（正と負のうち長いほう）
@@ -469,6 +486,7 @@ fn affix_len(nonneg: [&str; 2], neg: [&str; 2]) -> usize {
 ///     group: ",".into(),
 ///     grouping: 3.into(),
 ///     min_grouping: 1,
+///     min_int_digits: 1,
 ///     frac_digits: 3,
 ///     minus_sign: "-".into(),
 /// })?;
@@ -484,6 +502,8 @@ pub struct NumberFormat<'a, E: Encoding = Plain> {
     primary: u8,
     secondary: u8,
     min_grouping: u8,
+    /// 整数部の最小桁数（足りない桁は 0 で埋める）
+    min_int: u8,
     frac: u8,
     /// どの書き出し方を使うか。構築時に一度だけ決める
     kernel: Kernel,
@@ -501,6 +521,7 @@ impl<'a> NumberFormat<'a> {
     ///
     /// - `frac_digits` is greater than 19: [`FormatError::FracDigitsTooLarge`]
     /// - `min_grouping` is 0: [`FormatError::MinGroupingZero`]
+    /// - `min_int_digits` is 0: [`FormatError::MinIntDigitsZero`]
     /// - a size in `grouping` is 0: [`FormatError::GroupingZero`]
     /// - a size in `grouping` is greater than 19: [`FormatError::GroupingTooLarge`]
     pub fn new(p: NumberParams<'a>) -> Result<Self, FormatError> {
@@ -510,6 +531,9 @@ impl<'a> NumberFormat<'a> {
         if p.min_grouping == 0 {
             return Err(FormatError::MinGroupingZero);
         }
+        if p.min_int_digits == 0 {
+            return Err(FormatError::MinIntDigitsZero);
+        }
         let (primary, secondary) = (p.grouping.primary, p.grouping.secondary);
         if primary == 0 || secondary == 0 {
             return Err(FormatError::GroupingZero);
@@ -518,8 +542,10 @@ impl<'a> NumberFormat<'a> {
             return Err(FormatError::GroupingTooLarge);
         }
         // 速い経路の条件: 小数桁数が集合に含まれ、区切り方の特殊化があり、
-        // （区切るなら）minimumGroupingDigits が集合に含まれること
-        let frac_ok = p.frac_digits <= 8 && NUMBER_FAST_FRAC & (1 << p.frac_digits) != 0;
+        // （区切るなら）minimumGroupingDigits が集合に含まれ、0 で埋めないこと
+        let frac_ok = p.frac_digits <= 8
+            && NUMBER_FAST_FRAC & (1 << p.frac_digits) != 0
+            && p.min_int_digits == 1;
         let mg_ok = match p.min_grouping {
             1 => MIN_GROUP1,
             2 => MIN_GROUP2,
@@ -532,7 +558,13 @@ impl<'a> NumberFormat<'a> {
             (true, 2, 2) if GROUP2 && mg_ok => Kernel::G22,
             _ => Kernel::Generic,
         };
-        let max_len = max_len(p.minus_sign.len(), &p.group, &p.decimal);
+        let max_len = max_len(
+            p.minus_sign.len(),
+            &p.group,
+            &p.decimal,
+            p.min_int_digits,
+            p.frac_digits,
+        );
         Ok(NumberFormat {
             decimal: p.decimal,
             group: p.group,
@@ -540,6 +572,7 @@ impl<'a> NumberFormat<'a> {
             primary,
             secondary,
             min_grouping: p.min_grouping,
+            min_int: p.min_int_digits,
             frac: p.frac_digits,
             kernel,
             max_len,
@@ -576,6 +609,7 @@ impl<E: Encoding> NumberFormat<'_, E> {
     ///     group: ",".into(),
     ///     grouping: 3.into(),
     ///     min_grouping: 1,
+    ///     min_int_digits: 1,
     ///     frac_digits: 2,
     ///     minus_sign: "-".into(),
     /// })?;
@@ -710,7 +744,7 @@ impl<E: Encoding> NumberFormat<'_, E> {
     fn write_generic(&self, out: &mut String, neg: bool, m: u64) {
         let d = self.frac as u32;
         let n = count_digits(m);
-        let total = n.max(d + 1); // 0.05 のような値は先頭に 0 を補う
+        let total = n.max(d + self.min_int as u32); // 整数部が最小桁数に足りなければ先頭に 0 を補う
         let int_len = total - d;
         let (p, sc) = (self.primary as u32, self.secondary as u32);
         let grouping = p > 0 && int_len >= p + self.min_grouping as u32;
@@ -725,7 +759,7 @@ impl<E: Encoding> NumberFormat<'_, E> {
             int_len
         };
         // SAFETY: 速い経路と同じ。書き込むのは ASCII 数字と &str を丸ごとで、量は max_len 以内
-        // （数字は最大 20 桁、区切りはそれより少ない）。その分を先に reserve している
+        // （数字は 20 桁か、最小桁数＋小数桁数のうち多いほうまで。区切りはそれより少ない）。その分を先に reserve している
         unsafe {
             let v = out.as_mut_vec();
             v.reserve(self.max_len);
@@ -769,6 +803,7 @@ impl<E: Encoding> NumberFormat<'_, E> {
 ///     group: ",".into(),
 ///     grouping: 3.into(),
 ///     min_grouping: 1,
+///     min_int_digits: 1,
 ///     frac_digits: 2,
 ///     positive_prefix: "$".into(),
 ///     positive_suffix: "".into(),
@@ -790,6 +825,8 @@ pub struct CurrencyFormat<'a, E: Encoding = Plain> {
     primary: u8,
     secondary: u8,
     min_grouping: u8,
+    /// 整数部の最小桁数（足りない桁は 0 で埋める）
+    min_int: u8,
     frac: u8,
     /// どの書き出し方を使うか。構築時に一度だけ決める
     kernel: Kernel,
@@ -807,6 +844,7 @@ impl<'a> CurrencyFormat<'a> {
     ///
     /// - `frac_digits` is greater than 19: [`FormatError::FracDigitsTooLarge`]
     /// - `min_grouping` is 0: [`FormatError::MinGroupingZero`]
+    /// - `min_int_digits` is 0: [`FormatError::MinIntDigitsZero`]
     /// - a size in `grouping` is 0: [`FormatError::GroupingZero`]
     /// - a size in `grouping` is greater than 19: [`FormatError::GroupingTooLarge`]
     pub fn new(p: CurrencyParams<'a>) -> Result<Self, FormatError> {
@@ -816,6 +854,9 @@ impl<'a> CurrencyFormat<'a> {
         if p.min_grouping == 0 {
             return Err(FormatError::MinGroupingZero);
         }
+        if p.min_int_digits == 0 {
+            return Err(FormatError::MinIntDigitsZero);
+        }
         let (primary, secondary) = (p.grouping.primary, p.grouping.secondary);
         if primary == 0 || secondary == 0 {
             return Err(FormatError::GroupingZero);
@@ -824,8 +865,10 @@ impl<'a> CurrencyFormat<'a> {
             return Err(FormatError::GroupingTooLarge);
         }
         // 速い経路の条件: 小数桁数が集合に含まれ、区切り方の特殊化があり、
-        // （区切るなら）minimumGroupingDigits が集合に含まれること
-        let frac_ok = p.frac_digits <= 8 && CURRENCY_FAST_FRAC & (1 << p.frac_digits) != 0;
+        // （区切るなら）minimumGroupingDigits が集合に含まれ、0 で埋めないこと
+        let frac_ok = p.frac_digits <= 8
+            && CURRENCY_FAST_FRAC & (1 << p.frac_digits) != 0
+            && p.min_int_digits == 1;
         let mg_ok = match p.min_grouping {
             1 => MIN_GROUP1,
             2 => MIN_GROUP2,
@@ -845,6 +888,8 @@ impl<'a> CurrencyFormat<'a> {
             ),
             &p.group,
             &p.decimal,
+            p.min_int_digits,
+            p.frac_digits,
         );
         Ok(CurrencyFormat {
             decimal: p.decimal,
@@ -854,6 +899,7 @@ impl<'a> CurrencyFormat<'a> {
             primary,
             secondary,
             min_grouping: p.min_grouping,
+            min_int: p.min_int_digits,
             frac: p.frac_digits,
             kernel,
             max_len,
@@ -890,6 +936,7 @@ impl<E: Encoding> CurrencyFormat<'_, E> {
     ///     group: ",".into(),
     ///     grouping: 3.into(),
     ///     min_grouping: 1,
+    ///     min_int_digits: 1,
     ///     frac_digits: 2,
     ///     positive_prefix: "".into(),
     ///     positive_suffix: " USD".into(),
@@ -1035,7 +1082,7 @@ impl<E: Encoding> CurrencyFormat<'_, E> {
     fn write_generic(&self, out: &mut String, neg: bool, m: u64) {
         let d = self.frac as u32;
         let n = count_digits(m);
-        let total = n.max(d + 1); // 0.05 のような値は先頭に 0 を補う
+        let total = n.max(d + self.min_int as u32); // 整数部が最小桁数に足りなければ先頭に 0 を補う
         let int_len = total - d;
         let (p, sc) = (self.primary as u32, self.secondary as u32);
         let grouping = p > 0 && int_len >= p + self.min_grouping as u32;
@@ -1055,7 +1102,7 @@ impl<E: Encoding> CurrencyFormat<'_, E> {
             &self.nonneg_affix
         };
         // SAFETY: 速い経路と同じ。書き込むのは ASCII 数字と &str を丸ごとで、量は max_len 以内
-        // （数字は最大 20 桁、区切りはそれより少ない）。その分を先に reserve している
+        // （数字は 20 桁か、最小桁数＋小数桁数のうち多いほうまで。区切りはそれより少ない）。その分を先に reserve している
         unsafe {
             let v = out.as_mut_vec();
             v.reserve(self.max_len);
@@ -1090,8 +1137,8 @@ mod tests {
 
     /// 有効な features から期待される書き出し方
     #[allow(clippy::match_like_matches_macro)]
-    fn expected(p: u8, s: u8, mg: u8, d: u8, mask: u16) -> Kernel {
-        let frac_ok = d <= 8 && mask & (1 << d) != 0;
+    fn expected(p: u8, s: u8, mg: u8, mi: u8, d: u8, mask: u16) -> Kernel {
+        let frac_ok = d <= 8 && mask & (1 << d) != 0 && mi == 1;
         let mg_ok = match mg {
             1 => cfg!(feature = "min-group-1"),
             2 => cfg!(feature = "min-group-2"),
@@ -1110,13 +1157,14 @@ mod tests {
     #[test]
     fn fast_path_selection() {
         for (p, s) in [(3, 3), (3, 2), (2, 2), (2, 3), (4, 4), (1, 1), (3, 4)] {
-            for mg in 1..=4 {
+            for (mg, mi) in (1..=4).flat_map(|mg| [(mg, 1), (mg, 2), (mg, 4)]) {
                 for d in 0..=19 {
                     let cur = CurrencyFormat::new(CurrencyParams {
                         decimal: ".".into(),
                         group: ",".into(),
                         grouping: (p, s).into(),
                         min_grouping: mg,
+                        min_int_digits: mi,
                         frac_digits: d,
                         positive_prefix: "".into(),
                         positive_suffix: "".into(),
@@ -1126,22 +1174,23 @@ mod tests {
                     .unwrap();
                     assert_eq!(
                         cur.kernel,
-                        expected(p, s, mg, d, CURRENCY_FAST_FRAC),
-                        "currency {p},{s} mg={mg} d={d}"
+                        expected(p, s, mg, mi, d, CURRENCY_FAST_FRAC),
+                        "currency {p},{s} mg={mg} mi={mi} d={d}"
                     );
                     let num = NumberFormat::new(NumberParams {
                         decimal: ".".into(),
                         group: ",".into(),
                         grouping: (p, s).into(),
                         min_grouping: mg,
+                        min_int_digits: mi,
                         frac_digits: d,
                         minus_sign: "-".into(),
                     })
                     .unwrap();
                     assert_eq!(
                         num.kernel,
-                        expected(p, s, mg, d, NUMBER_FAST_FRAC),
-                        "number {p},{s} mg={mg} d={d}"
+                        expected(p, s, mg, mi, d, NUMBER_FAST_FRAC),
+                        "number {p},{s} mg={mg} mi={mi} d={d}"
                     );
                 }
             }

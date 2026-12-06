@@ -42,6 +42,7 @@ fn currency(p: &Value, l: &str, code: &str) -> Option<CurrencyFormat<'static>> {
         group: st(c, "group").into(),
         grouping: (n8(c, "primary_grouping"), n8(c, "secondary_grouping")).into(),
         min_grouping: n8(c, "min_grouping"),
+        min_int_digits: 1,
         frac_digits: n8(c, "frac_digits"),
         positive_prefix: st(c, "positive_prefix").into(),
         positive_suffix: st(c, "positive_suffix").into(),
@@ -62,6 +63,7 @@ fn number(p: &Value, l: &str, d: u8) -> Option<NumberFormat<'static>> {
         group: st(c, "group").into(),
         grouping: (n8(c, "primary_grouping"), n8(c, "secondary_grouping")).into(),
         min_grouping: n8(c, "min_grouping"),
+        min_int_digits: 1,
         frac_digits: d,
         minus_sign: st(c, "minus_sign").into(),
     })

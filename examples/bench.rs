@@ -24,6 +24,7 @@ fn cur(p: (u8, u8), d: u8, pre: &'static str, npre: &'static str) -> CurrencyFor
         group: ",".into(),
         grouping: p.into(),
         min_grouping: 1,
+        min_int_digits: 1,
         frac_digits: d,
         positive_prefix: pre.into(),
         positive_suffix: "".into(),
@@ -53,6 +54,7 @@ fn main() {
             group: ",".into(),
             grouping: g.into(),
             min_grouping: 1,
+            min_int_digits: 1,
             frac_digits: 2,
             minus_sign: "-".into(),
         })
@@ -64,6 +66,7 @@ fn main() {
                 group: ",".into(),
                 grouping: g.into(),
                 min_grouping: 1,
+                min_int_digits: 1,
                 frac_digits: 0,
                 minus_sign: "-".into(),
             }
@@ -104,6 +107,7 @@ fn main() {
         group: ".".into(),
         grouping: 3.into(),
         min_grouping: 3,
+        min_int_digits: 1,
         frac_digits: 2,
         positive_prefix: "".into(),
         positive_suffix: " €".into(),

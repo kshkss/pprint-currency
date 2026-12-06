@@ -10,6 +10,7 @@ fn number(group: &str, decimal: &str, minus: &str, g: Grouping, d: u8) -> Number
         group: group.to_owned().into(),
         grouping: g,
         min_grouping: 1,
+        min_int_digits: 1,
         frac_digits: d,
         minus_sign: minus.to_owned().into(),
     })
@@ -22,6 +23,7 @@ fn currency(prefix: &str, suffix: &str, g: Grouping, d: u8) -> CurrencyFormat<'s
         group: ",".into(),
         grouping: g,
         min_grouping: 1,
+        min_int_digits: 1,
         frac_digits: d,
         positive_prefix: prefix.to_owned().into(),
         positive_suffix: suffix.to_owned().into(),

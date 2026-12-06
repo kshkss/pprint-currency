@@ -127,6 +127,47 @@ fn number_pattern() {
     assert_eq!(f.format_i64(-1234), "\u{2212}1,234");
 }
 
+/// 整数部の 0 の数が最小桁数になる。期待値は ICU 78.3（Node の Intl.NumberFormat、minimumIntegerDigits）の出力
+#[test]
+fn integer_zeros_pad_with_grouping() {
+    let n = |pattern, v| {
+        NumberFormat::from_pattern(num(pattern, 0))
+            .unwrap()
+            .format_i64(v)
+    };
+    assert_eq!(n("#,##0", 5), "5");
+    assert_eq!(n("0,000", 0), "0,000");
+    assert_eq!(n("0,000", 5), "0,005");
+    assert_eq!(n("0,000", 12345), "12,345");
+    assert_eq!(n("00,000", 1234), "01,234");
+    assert_eq!(n("#,000", 5), "005");
+    assert_eq!(n("00,000,000", 5), "00,000,005");
+    assert_eq!(n("00,000,000", 12345), "00,012,345");
+    assert_eq!(n("0,00,00,000", 5), "0,00,00,005");
+    assert_eq!(n("0,000", -5), "-0,005");
+
+    // min_grouping の判定も、0 で埋めた後の桁数で行う
+    let mg2 = |pattern, v| {
+        NumberFormat::from_pattern(NumberPattern {
+            min_grouping: 2,
+            ..num(pattern, 0)
+        })
+        .unwrap()
+        .format_i64(v)
+    };
+    assert_eq!(mg2("0,000", 5), "0005");
+    assert_eq!(mg2("0,000", 1234), "1234");
+    assert_eq!(mg2("00,000", 5), "00,005");
+
+    // 小数部と通貨の前後の文字列はそのまま
+    let usd = || cur("¤0,000.00;(¤0,000.00)", "$", ".", ",", 2);
+    assert_eq!(fmt_cur(usd(), 5), "$0,000.05");
+    assert_eq!(fmt_cur(usd(), -123456), "($1,234.56)");
+    // 負のパターンの数値部は使わない（最小桁数も正のパターンから取る）
+    let neg = || cur("¤#,##0.00;-¤0,000.00", "$", ".", ",", 2);
+    assert_eq!(fmt_cur(neg(), -5), "-$0.05");
+}
+
 #[test]
 fn number_pattern_rejects_affixes_and_subpatterns() {
     assert_eq!(num_err(num("¤#,##0.###", 0)), unexpected('¤', 0));
@@ -169,6 +210,7 @@ fn same_output_as_params() {
             group: ".".into(),
             grouping: g,
             min_grouping: 1,
+            min_int_digits: 1,
             frac_digits: frac,
             positive_prefix: pp.into(),
             positive_suffix: ps.into(),
@@ -190,6 +232,7 @@ fn same_output_as_params() {
         group: ",".into(),
         grouping: 3.into(),
         min_grouping: 1,
+        min_int_digits: 1,
         frac_digits: 3,
         minus_sign: "-".into(),
     })

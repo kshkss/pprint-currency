@@ -3,11 +3,11 @@ use pprint_currency::{
     CurrencyFormat, CurrencyParams, FormatError, Grouping, NumberFormat, NumberParams,
 };
 
-/// 参照実装: 10 進文字列を作り、右から 1 文字ずつ数えて区切りを入れる
+/// 参照実装: 10 進文字列を作り（整数部が最小桁数に足りなければ 0 で埋める）、右から 1 文字ずつ数えて区切りを入れる
 fn reference(p: &CurrencyParams, v: i64) -> String {
     let d = p.frac_digits as usize;
     let mut s = v.unsigned_abs().to_string();
-    while s.len() < d + 1 {
+    while s.len() < d + p.min_int_digits as usize {
         s.insert(0, '0');
     }
     let (int, frac) = s.split_at(s.len() - d);
@@ -74,7 +74,11 @@ fn custom_params_match_reference() {
     ];
     for g in groupings {
         let (pr, sc) = (g.primary(), g.secondary());
-        for mg in [1u8, 2, 3, 4] {
+        // 最小桁数 25 は、0 で埋めた数字が u64 の最大桁数（20）を超える場合
+        for (mg, mi) in [1u8, 2, 3, 4]
+            .into_iter()
+            .flat_map(|mg| [(mg, 1u8), (mg, 4), (mg, 25)])
+        {
             for d in [0u8, 1, 2, 3, 4, 5, 8, 9, 10, 15, 19] {
                 for (group, decimal) in [(",", "."), ("\u{202f}", ","), ("", "")] {
                     let cp = CurrencyParams {
@@ -82,6 +86,7 @@ fn custom_params_match_reference() {
                         group: group.into(),
                         grouping: g,
                         min_grouping: mg,
+                        min_int_digits: mi,
                         frac_digits: d,
                         positive_prefix: "+[".into(),
                         positive_suffix: "]".into(),
@@ -100,6 +105,7 @@ fn custom_params_match_reference() {
                         group: group.into(),
                         grouping: g,
                         min_grouping: mg,
+                        min_int_digits: mi,
                         frac_digits: d,
                         minus_sign: cp.negative_prefix.clone(),
                     })
@@ -110,22 +116,26 @@ fn custom_params_match_reference() {
                         let want_c = reference(&cp, v);
                         let mut s = String::from("前");
                         f.write_i64(&mut s, v);
-                        assert_eq!(&s["前".len()..], want_n, "{pr},{sc} mg={mg} d={d} {v}");
+                        assert_eq!(
+                            &s["前".len()..],
+                            want_n,
+                            "{pr},{sc} mg={mg} mi={mi} d={d} {v}"
+                        );
                         assert_eq!(
                             c.format_i64(v),
                             want_c,
-                            "currency {pr},{sc} mg={mg} d={d} {v}"
+                            "currency {pr},{sc} mg={mg} mi={mi} d={d} {v}"
                         );
                         if let Ok(v32) = i32::try_from(v) {
                             assert_eq!(
                                 f.format_i32(v32),
                                 want_n,
-                                "i32 {pr},{sc} mg={mg} d={d} {v}"
+                                "i32 {pr},{sc} mg={mg} mi={mi} d={d} {v}"
                             );
                             assert_eq!(
                                 c.format_i32(v32),
                                 want_c,
-                                "currency i32 {pr},{sc} mg={mg} d={d} {v}"
+                                "currency i32 {pr},{sc} mg={mg} mi={mi} d={d} {v}"
                             );
                         }
                         n += 1;
@@ -144,6 +154,7 @@ fn rejects_invalid_params() {
         group: ",".into(),
         grouping: 3.into(),
         min_grouping: 1,
+        min_int_digits: 1,
         frac_digits: 2,
         minus_sign: "-".into(),
     };
@@ -162,6 +173,14 @@ fn rejects_invalid_params() {
         })
         .unwrap_err(),
         FormatError::MinGroupingZero
+    );
+    assert_eq!(
+        NumberFormat::new(NumberParams {
+            min_int_digits: 0,
+            ..base.clone()
+        })
+        .unwrap_err(),
+        FormatError::MinIntDigitsZero
     );
     for g in [20.into(), (3, 20).into(), (20, 3).into()] {
         assert_eq!(
@@ -191,6 +210,7 @@ fn rejects_invalid_params() {
             group: base.group.clone(),
             grouping: (3, 0).into(),
             min_grouping: base.min_grouping,
+            min_int_digits: 1,
             frac_digits: base.frac_digits,
             positive_prefix: "".into(),
             positive_suffix: "".into(),
@@ -199,6 +219,22 @@ fn rejects_invalid_params() {
         })
         .unwrap_err(),
         FormatError::GroupingZero
+    );
+    assert_eq!(
+        CurrencyFormat::new(CurrencyParams {
+            decimal: base.decimal.clone(),
+            group: base.group.clone(),
+            grouping: base.grouping,
+            min_grouping: base.min_grouping,
+            min_int_digits: 0,
+            frac_digits: base.frac_digits,
+            positive_prefix: "".into(),
+            positive_suffix: "".into(),
+            negative_prefix: base.minus_sign.clone(),
+            negative_suffix: "".into(),
+        })
+        .unwrap_err(),
+        FormatError::MinIntDigitsZero
     );
 }
 
@@ -228,6 +264,7 @@ fn write_appends_to_existing_string() {
             group: "\u{202f}".into(),
             grouping: g,
             min_grouping: 1,
+            min_int_digits: 1,
             frac_digits: d,
             minus_sign: "−".into(),
         })
@@ -237,6 +274,7 @@ fn write_appends_to_existing_string() {
             group: ".".into(),
             grouping: g,
             min_grouping: 1,
+            min_int_digits: 1,
             frac_digits: d,
             positive_prefix: "￥".into(),
             positive_suffix: " 円".into(),
@@ -326,6 +364,7 @@ fn const_params_like_gen_py_output() {
         group: Cow::Borrowed(","),
         grouping: Grouping::new(3, 2),
         min_grouping: 1,
+        min_int_digits: 1,
         minus_sign: Cow::Borrowed("-"),
         frac_digits: 0,
     };
@@ -334,6 +373,7 @@ fn const_params_like_gen_py_output() {
         group: Cow::Borrowed("."),
         grouping: Grouping::new(3, 3),
         min_grouping: 1,
+        min_int_digits: 1,
         frac_digits: 2,
         positive_prefix: Cow::Borrowed(""),
         positive_suffix: Cow::Borrowed("\u{a0}€"),
