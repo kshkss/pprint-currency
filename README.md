@@ -20,7 +20,8 @@ let jpy = CurrencyFormat::new(CurrencyParams {
     positive_suffix: "".into(),
     negative_prefix: "-￥".into(),
     negative_suffix: "".into(),
-})?;
+})
+.unwrap();
 let mut s = String::new();
 jpy.write_i64(&mut s, -1234567);
 assert_eq!(s, "-￥1,234,567");
@@ -51,17 +52,8 @@ cargo add pprint-currency --no-default-features --features group-3,min-group-1,c
 ## Testing
 
 ```sh
-python3 tools/gen.py <root> ja en en-IN de de-CH de-AT fr es sv he pt-PT > tests/cldr_params.json
-node tools/golden.js <root> ja en en-IN de de-CH de-AT fr es sv he pt-PT > tests/golden.json
-cargo test --release && cargo test
+cargo test
 ```
-
-`tests/cldr_params.json` and `tests/golden.json` (the output of Node's `Intl.NumberFormat`, about
-23 MB) are generated files and are not in the repository. Without them, the tests that compare
-against `Intl` do nothing (the tests that compare against the reference implementation always run).
-The CLDR version in Node must match the version of cldr-json
-(Node 22.23.4 has CLDR 48.0, which matched cldr-json 48.2.0; cldr-json 48.0.0 differed in the number
-of fraction digits of RSD).
 
 To get a rough idea of the speed: `cargo run --release --example bench`
 
@@ -76,7 +68,7 @@ is a port of its branching structure, and the fast path builds on the same idea,
 
 itoa-benchmark is distributed under the MIT License:
 
-```
+```text
 Copyright (C) 2014 Milo Yip
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
