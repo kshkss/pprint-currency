@@ -6,10 +6,9 @@ use pprint_currency::CurrencyParams;
 /// 参照実装: 10 進文字列を作り（整数部が最小桁数に足りなければ 0 で埋める）、右から 1 文字ずつ数えて区切りを入れる
 pub fn reference(p: &CurrencyParams, v: i64) -> String {
     let d = p.frac_digits as usize;
-    let mut s = v.unsigned_abs().to_string();
-    while s.len() < d + p.min_int_digits as usize {
-        s.insert(0, '0');
-    }
+    let digits = v.unsigned_abs().to_string();
+    let width = d + p.min_int_digits as usize;
+    let s = format!("{}{digits}", "0".repeat(width.saturating_sub(digits.len())));
     let (int, frac) = s.split_at(s.len() - d);
     let (pr, sc) = (
         p.grouping.primary() as usize,
@@ -49,12 +48,21 @@ pub fn values() -> Vec<i64> {
         i32::MAX as i64,
         i32::MIN as i64,
     ];
-    for k in 0..19u32 {
+    // miri は遅いので、桁数の境目を u32 と u64 の桁数に近いものだけにし、擬似乱数を使わない
+    let ks: &[u32] = if cfg!(miri) {
+        &[9, 18]
+    } else {
+        &[
+            0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
+        ]
+    };
+    for &k in ks {
         let p = 10i64.pow(k);
         vals.extend([p, p - 1, p + 1, -p, -(p - 1), -(p + 1)]);
     }
+    let random = if cfg!(miri) { 0 } else { 300 };
     let mut x: u64 = 0x9E3779B97F4A7C15;
-    for _ in 0..300 {
+    for _ in 0..random {
         x ^= x << 13;
         x ^= x >> 7;
         x ^= x << 17;

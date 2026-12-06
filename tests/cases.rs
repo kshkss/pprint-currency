@@ -20,6 +20,32 @@ fn cases(kind: &str) -> Vec<Value> {
     v[kind].as_array().unwrap().clone()
 }
 
+/// `v` がオブジェクトで、キーが `required` をすべて含み、`required` と `optional` 以外を含まないこと。
+/// 手で書いた JSON の書き間違い（キー名の誤りなど）で、確かめるはずの観点が黙って省かれないようにする
+fn keys(v: &Value, required: &[&str], optional: &[&str], ctx: &str) {
+    let obj = v
+        .as_object()
+        .unwrap_or_else(|| panic!("{ctx}: オブジェクトでない: {v}"));
+    for k in obj.keys() {
+        assert!(
+            required.contains(&k.as_str()) || optional.contains(&k.as_str()),
+            "{ctx}: 知らないキー {k}"
+        );
+    }
+    for k in required {
+        assert!(obj.contains_key(*k), "{ctx}: {k} が無い");
+    }
+}
+
+const COMMON_PARAMS: [&str; 6] = [
+    "decimal",
+    "group",
+    "grouping",
+    "min_grouping",
+    "min_int_digits",
+    "frac_digits",
+];
+
 fn st(v: &Value, k: &str) -> String {
     v[k].as_str()
         .unwrap_or_else(|| panic!("{k} が無い: {v}"))
@@ -81,10 +107,9 @@ fn number_as_currency(p: &NumberParams) -> CurrencyParams<'static> {
 
 /// `[値, 期待する文字列]` の並び
 fn expectations(case: &Value) -> Vec<(i64, String)> {
-    case["expect"]
-        .as_array()
-        .unwrap()
-        .iter()
+    let rows = case["expect"].as_array().unwrap();
+    assert!(!rows.is_empty(), "expect が空: {}", case["name"]);
+    rows.iter()
         .map(|row| {
             (
                 row[0].as_i64().unwrap(),
@@ -155,9 +180,13 @@ fn check(
             assert_eq!(f.format_i32(v32), want, "{name} 参照実装 i32 {v}");
         }
         if let Some(p) = from_pattern {
-            assert_eq!(p.format_i64(v), want, "{name} 書式文字列 {v}");
+            assert_eq!(p.format_i64(v), f.format_i64(v), "{name} 書式文字列 {v}");
             if let Ok(v32) = i32::try_from(v) {
-                assert_eq!(p.format_i32(v32), want, "{name} 書式文字列 i32 {v}");
+                assert_eq!(
+                    p.format_i32(v32),
+                    f.format_i32(v32),
+                    "{name} 書式文字列 i32 {v}"
+                );
             }
         }
     }
@@ -197,6 +226,23 @@ fn number_cases() {
     assert!(!cases.is_empty());
     for case in &cases {
         let name = format!("number {}", st(case, "name"));
+        keys(
+            case,
+            &["name", "source", "params", "expect"],
+            &["pattern"],
+            &name,
+        );
+        keys(
+            &case["params"],
+            &[&COMMON_PARAMS[..], &["minus_sign"]].concat(),
+            &[],
+            &name,
+        );
+        // 数値の書式文字列は文字列だけ（記号などは params から取る）
+        assert!(
+            case["pattern"].is_null() || case["pattern"].is_string(),
+            "{name}: pattern は文字列"
+        );
         let params = number_params(&case["params"]);
         let reference = number_as_currency(&params);
         let f = NumberFormat::new(params.clone()).unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -227,6 +273,35 @@ fn currency_cases() {
     assert!(!cases.is_empty());
     for case in &cases {
         let name = format!("currency {}", st(case, "name"));
+        keys(
+            case,
+            &["name", "source", "params", "expect"],
+            &["pattern"],
+            &name,
+        );
+        keys(
+            &case["params"],
+            &[
+                &COMMON_PARAMS[..],
+                &[
+                    "positive_prefix",
+                    "positive_suffix",
+                    "negative_prefix",
+                    "negative_suffix",
+                ],
+            ]
+            .concat(),
+            &[],
+            &name,
+        );
+        if !case["pattern"].is_null() {
+            keys(
+                &case["pattern"],
+                &["pattern", "currency_symbol", "minus_sign"],
+                &[],
+                &name,
+            );
+        }
         let params = currency_params(&case["params"]);
         let f = CurrencyFormat::new(params.clone()).unwrap_or_else(|e| panic!("{name}: {e}"));
         let pattern = &case["pattern"];

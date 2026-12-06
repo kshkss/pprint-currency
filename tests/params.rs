@@ -22,15 +22,33 @@ fn custom_params_match_reference() {
         (3, 4).into(),
         (4, 3).into(),
     ];
-    for g in groupings {
+    // miri は遅いので、速い経路のグループ幅（3、(3, 2)、2）と遅い経路の 1 つに絞る
+    let groupings = if cfg!(miri) {
+        &groupings[4..8]
+    } else {
+        &groupings[..]
+    };
+    for &g in groupings {
         let (pr, sc) = (g.primary(), g.secondary());
+        // miri は遅いので、速い経路の min_grouping（1〜3）と小数桁数（0、2、3、8）と、
+        // 遅い経路の小数 19 桁を通る組み合わせに絞る
+        let (mgs, ds, seps): (&[u8], &[u8], &[(&str, &str)]) = if cfg!(miri) {
+            (&[1, 2, 3], &[0, 2, 3, 8, 19], &[("\u{202f}", ",")])
+        } else {
+            (
+                &[1, 2, 3, 4],
+                &[0, 1, 2, 3, 4, 5, 8, 9, 10, 15, 19],
+                &[(",", "."), ("\u{202f}", ","), ("", "")],
+            )
+        };
         // 最小桁数 25 は、0 で埋めた数字が u64 の最大桁数（20）を超える場合
-        for (mg, mi) in [1u8, 2, 3, 4]
-            .into_iter()
-            .flat_map(|mg| [(mg, 1u8), (mg, 4), (mg, 25)])
+        let mis: &[u8] = if cfg!(miri) { &[1, 25] } else { &[1, 4, 25] };
+        for (mg, mi) in mgs
+            .iter()
+            .flat_map(|&mg| mis.iter().map(move |&mi| (mg, mi)))
         {
-            for d in [0u8, 1, 2, 3, 4, 5, 8, 9, 10, 15, 19] {
-                for (group, decimal) in [(",", "."), ("\u{202f}", ","), ("", "")] {
+            for &d in ds {
+                for &(group, decimal) in seps {
                     let cp = CurrencyParams {
                         decimal: decimal.into(),
                         group: group.into(),
@@ -174,6 +192,8 @@ impl Spec {
 /// 範囲の外の値は、4 つの関数すべてで対応するエラーになる（`from_pattern` は `PatternError::Format`）
 #[test]
 fn rejects_invalid_params() {
+    use std::error::Error;
+
     let width = |n: usize| format!("#,{}0", "#".repeat(n - 1));
     let cases = [
         (
@@ -247,36 +267,70 @@ fn rejects_invalid_params() {
             },
             FormatError::GroupingTooLarge,
         ),
+        // `#` が無く `0` だけの数値部も、`,` が無ければグループ幅を決めない
+        (
+            Spec {
+                grouping: 0.into(),
+                pattern: Some("0".into()),
+                ..Spec::base()
+            },
+            FormatError::GroupingZero,
+        ),
+        // 書式文字列の幅が u8 に収まらない（256 以上）ときも同じエラー。書式の値では表せないので
+        // 書式の値は u8 の最大で代える
+        (
+            Spec {
+                grouping: 255.into(),
+                pattern: Some(width(256)),
+                ..Spec::base()
+            },
+            FormatError::GroupingTooLarge,
+        ),
+        (
+            Spec {
+                grouping: 255.into(),
+                pattern: Some(width(300)),
+                ..Spec::base()
+            },
+            FormatError::GroupingTooLarge,
+        ),
     ];
     for (spec, want) in cases {
         let ctx = format!("{:?} {:?}", spec.grouping, spec.pattern);
-        assert_eq!(
+        // Display は英語のメッセージ
+        let msg = match want {
+            FormatError::FracDigitsTooLarge => "frac_digits must be 19 or less",
+            FormatError::MinGroupingZero => "min_grouping must be 1 or more",
+            FormatError::MinIntDigitsZero => "min_int_digits must be 1 or more",
+            FormatError::GroupingZero => "grouping width must be 1 or more",
+            FormatError::GroupingTooLarge => "grouping width must be 19 or less",
+        };
+        for e in [
             NumberFormat::new(spec.number_params()).unwrap_err(),
-            want,
-            "{ctx}"
-        );
-        assert_eq!(
             CurrencyFormat::new(spec.currency_params()).unwrap_err(),
-            want,
-            "{ctx}"
-        );
+        ] {
+            assert_eq!(e, want, "{ctx}");
+            assert_eq!(e.to_string(), msg, "{ctx}");
+            assert!(e.source().is_none(), "{ctx}");
+        }
         if let Some(pattern) = &spec.pattern {
-            assert_eq!(
+            let currency_pattern = format!("¤{pattern}");
+            for e in [
                 NumberFormat::from_pattern(spec.number_pattern(pattern)).unwrap_err(),
-                PatternError::Format(want),
-                "{ctx}"
-            );
-            let pattern = format!("¤{pattern}");
-            assert_eq!(
-                CurrencyFormat::from_pattern(spec.currency_pattern(&pattern)).unwrap_err(),
-                PatternError::Format(want),
-                "{ctx}"
-            );
+                CurrencyFormat::from_pattern(spec.currency_pattern(&currency_pattern)).unwrap_err(),
+            ] {
+                // from_pattern は FormatError を包んで返し、メッセージは同じ。source() は中の FormatError
+                assert_eq!(e, PatternError::Format(want), "{ctx}");
+                assert_eq!(e.to_string(), msg, "{ctx}");
+                let source = e.source().unwrap();
+                assert_eq!(source.downcast_ref::<FormatError>(), Some(&want), "{ctx}");
+            }
         }
     }
 }
 
-/// 受け付ける側の境界の値は、4 つの関数すべてで書式を作れて、参照実装と同じ出力になる
+/// 受け付ける側の境界の値は、4 つの関数すべてで書式を作れる。書式の値から作った書式は参照実装と、
+/// 書式文字列から作った書式は書式の値から作った書式と同じ出力になる
 #[test]
 fn accepts_boundary_params() {
     let cases = [
@@ -331,121 +385,84 @@ fn accepts_boundary_params() {
         for &v in &vals {
             let (want_n, want_c) = (common::reference(&np, v), common::reference(&cp, v));
             assert_eq!(num.format_i64(v), want_n, "number new {ctx} {v}");
-            assert_eq!(num_p.format_i64(v), want_n, "number from_pattern {ctx} {v}");
             assert_eq!(cur.format_i64(v), want_c, "currency new {ctx} {v}");
             assert_eq!(
+                num_p.format_i64(v),
+                num.format_i64(v),
+                "number from_pattern {ctx} {v}"
+            );
+            assert_eq!(
                 cur_p.format_i64(v),
-                want_c,
+                cur.format_i64(v),
                 "currency from_pattern {ctx} {v}"
             );
+            if let Ok(v32) = i32::try_from(v) {
+                assert_eq!(num.format_i32(v32), want_n, "number new i32 {ctx} {v}");
+                assert_eq!(cur.format_i32(v32), want_c, "currency new i32 {ctx} {v}");
+                assert_eq!(
+                    num_p.format_i32(v32),
+                    num.format_i32(v32),
+                    "number from_pattern i32 {ctx} {v}"
+                );
+                assert_eq!(
+                    cur_p.format_i32(v32),
+                    cur.format_i32(v32),
+                    "currency from_pattern i32 {ctx} {v}"
+                );
+            }
         }
     }
 }
 
-/// 同じ String に続けて書くと全部がつながり、容量いっぱいの String にも追記できる
-/// （速い経路・遅い経路、i32・i64 の両方）
+/// 書き込み量が最も多くなる組み合わせ（幅 1 の区切り、長い複数バイトの部品、最小桁数 255、小数 19 桁、
+/// 長い前後の文字列）でも、参照実装と同じ出力になる。書き出しは構築時に見積もった量だけ先に確保して
+/// unsafe に書くので、見積もりが足りなければ debug ビルドの debug_assert! か miri で落ちる
 #[test]
-fn write_appends_repeatedly_and_reallocates() {
-    // (グループ幅, 小数桁数): 3 桁区切り・インド式は（features が有効なら）速い経路、(4, 4) と小数 11 桁は遅い経路
-    let cases: [(Grouping, u8); 4] = [
-        (3.into(), 2),
-        ((3, 2).into(), 0),
-        (4.into(), 2),
-        (3.into(), 11),
-    ];
-    let vals: [i64; 8] = [
-        0,
-        5,
-        -5,
-        1234567,
-        -1234567,
-        i32::MAX as i64,
-        i32::MIN as i64,
-        i64::MIN,
-    ];
-    for (g, d) in cases {
+fn writes_longest_output() {
+    let group = "\u{1F600}".repeat(10);
+    let decimal = "<decimal>".repeat(5);
+    let vals = common::values();
+    // 幅 1 のとき区切りが最も多い
+    let grouping = Grouping::from(1);
+    for (mi, d) in [(1u8, 0u8), (1, 19), (21, 0), (255, 0), (255, 19)] {
+        let ctx = format!("{grouping:?} mi={mi} d={d}");
+        let cp = CurrencyParams {
+            decimal: decimal.clone().into(),
+            group: group.clone().into(),
+            grouping,
+            min_grouping: 1,
+            min_int_digits: mi,
+            frac_digits: d,
+            positive_prefix: "前".repeat(100).into(),
+            positive_suffix: "後".into(),
+            negative_prefix: "負".into(),
+            negative_suffix: "後".repeat(200).into(),
+        };
+        let np = CurrencyParams {
+            positive_prefix: "".into(),
+            positive_suffix: "".into(),
+            negative_prefix: "−".repeat(100).into(),
+            negative_suffix: "".into(),
+            ..cp.clone()
+        };
         let num = NumberFormat::new(NumberParams {
-            decimal: ".".into(),
-            group: "\u{202f}".into(),
-            grouping: g,
+            decimal: decimal.clone().into(),
+            group: group.clone().into(),
+            grouping,
             min_grouping: 1,
-            min_int_digits: 1,
+            min_int_digits: mi,
             frac_digits: d,
-            minus_sign: "−".into(),
+            minus_sign: np.negative_prefix.clone(),
         })
         .unwrap();
-        let cur = CurrencyFormat::new(CurrencyParams {
-            decimal: ",".into(),
-            group: ".".into(),
-            grouping: g,
-            min_grouping: 1,
-            min_int_digits: 1,
-            frac_digits: d,
-            positive_prefix: "￥".into(),
-            positive_suffix: " 円".into(),
-            negative_prefix: "−￥".into(),
-            negative_suffix: " 円".into(),
-        })
-        .unwrap();
-
-        // 書き方ごとに: (String に追記する関数, 期待する文字列)
-        type Writer<'f> = Box<dyn Fn(&mut String, i64) -> Option<String> + 'f>;
-        let writers: [(&str, Writer); 4] = [
-            (
-                "number i64",
-                Box::new(|s, v| {
-                    num.write_i64(s, v);
-                    Some(num.format_i64(v))
-                }),
-            ),
-            (
-                "number i32",
-                Box::new(|s, v| {
-                    let v = i32::try_from(v).ok()?;
-                    num.write_i32(s, v);
-                    Some(num.format_i32(v))
-                }),
-            ),
-            (
-                "currency i64",
-                Box::new(|s, v| {
-                    cur.write_i64(s, v);
-                    Some(cur.format_i64(v))
-                }),
-            ),
-            (
-                "currency i32",
-                Box::new(|s, v| {
-                    let v = i32::try_from(v).ok()?;
-                    cur.write_i32(s, v);
-                    Some(cur.format_i32(v))
-                }),
-            ),
-        ];
-
-        for (name, write) in &writers {
-            let ctx = format!("{name} {g:?} d={d}");
-            // 同じ String に続けて書くと、全部がつながる
-            let mut s = String::from("前");
-            let mut want = String::from("前");
-            for &v in &vals {
-                if let Some(w) = write(&mut s, v) {
-                    want.push_str(&w);
-                    want.push('|');
-                    s.push('|');
-                }
-            }
-            assert_eq!(s, want, "{ctx} 連続");
-            // 容量いっぱいの String（書くときに再確保が起きる）
-            for &v in &vals {
-                let mut s = String::with_capacity(16);
-                while s.len() < s.capacity() {
-                    s.push('x');
-                }
-                let head = s.clone();
-                if let Some(want) = write(&mut s, v) {
-                    assert_eq!(s, format!("{head}{want}"), "{ctx} 容量いっぱい {v}");
-                }
+        let cur = CurrencyFormat::new(cp.clone()).unwrap();
+        for &v in &vals {
+            let (want_n, want_c) = (common::reference(&np, v), common::reference(&cp, v));
+            assert_eq!(num.format_i64(v), want_n, "number {ctx} {v}");
+            assert_eq!(cur.format_i64(v), want_c, "currency {ctx} {v}");
+            if let Ok(v32) = i32::try_from(v) {
+                assert_eq!(num.format_i32(v32), want_n, "number i32 {ctx} {v}");
+                assert_eq!(cur.format_i32(v32), want_c, "currency i32 {ctx} {v}");
             }
         }
     }

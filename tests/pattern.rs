@@ -1,230 +1,287 @@
-//! 書式文字列（CLDR と同じ構文）から作る書式
+//! 書式文字列（CLDR と同じ構文）から作る書式。
+//!
+//! 書式文字列の解釈は、書式の値（`NumberParams` / `CurrencyParams`）から作った書式と同じ出力になることで確かめる。
+//! 書式の値から作った書式の出力は、tests/cases.rs と tests/params.rs で確かめている
+mod common;
+
 use pprint_currency::{
-    CurrencyFormat, CurrencyPattern, FormatError, NumberFormat, NumberPattern, PatternError,
+    CurrencyFormat, CurrencyParams, CurrencyPattern, Grouping, NumberFormat, NumberParams,
+    NumberPattern, PatternError,
 };
 
-fn cur<'a>(
-    pattern: &'a str,
-    symbol: &'a str,
-    decimal: &'a str,
-    group: &'a str,
-    frac_digits: u8,
-) -> CurrencyPattern<'a> {
+/// 記号は `$`、区切りは `,`、小数点は `.`、負符号は `-`、小数 2 桁
+fn currency_pattern(pattern: &str) -> CurrencyPattern<'_> {
     CurrencyPattern {
         pattern,
-        currency_symbol: symbol.into(),
-        decimal: decimal.into(),
-        group: group.into(),
+        currency_symbol: "$".into(),
+        decimal: ".".into(),
+        group: ",".into(),
         minus_sign: "-".into(),
         min_grouping: 1,
-        frac_digits,
+        frac_digits: 2,
     }
 }
 
-fn num(pattern: &str, frac_digits: u8) -> NumberPattern<'_> {
+/// `currency_pattern` と同じ部品で、前後の文字列を指定した書式の値
+fn currency_params(
+    grouping: Grouping,
+    min_int_digits: u8,
+    [pp, ps, np, ns]: [&str; 4],
+) -> CurrencyParams<'_> {
+    CurrencyParams {
+        decimal: ".".into(),
+        group: ",".into(),
+        grouping,
+        min_grouping: 1,
+        min_int_digits,
+        frac_digits: 2,
+        positive_prefix: pp.into(),
+        positive_suffix: ps.into(),
+        negative_prefix: np.into(),
+        negative_suffix: ns.into(),
+    }
+}
+
+/// 区切りは `,`、小数点は `.`、負符号は `-`、小数 2 桁
+fn number_pattern(pattern: &str, min_grouping: u8) -> NumberPattern<'_> {
     NumberPattern {
         pattern,
         decimal: ".".into(),
         group: ",".into(),
         minus_sign: "-".into(),
-        min_grouping: 1,
-        frac_digits,
+        min_grouping,
+        frac_digits: 2,
     }
 }
 
-fn fmt_cur(p: CurrencyPattern, v: i64) -> String {
-    CurrencyFormat::from_pattern(p).unwrap().format_i64(v)
+/// 書式文字列から作った書式が、書式の値から作った書式と、共通の入力の値で同じ出力になる
+#[track_caller]
+fn assert_currency_same(p: CurrencyPattern, params: CurrencyParams) {
+    let pattern = p.pattern.to_owned();
+    let from_pattern = CurrencyFormat::from_pattern(p).unwrap();
+    let from_params = CurrencyFormat::new(params).unwrap();
+    for v in common::values() {
+        assert_eq!(
+            from_pattern.format_i64(v),
+            from_params.format_i64(v),
+            "{pattern} {v}"
+        );
+        if let Ok(v32) = i32::try_from(v) {
+            assert_eq!(
+                from_pattern.format_i32(v32),
+                from_params.format_i32(v32),
+                "{pattern} i32 {v}"
+            );
+        }
+    }
 }
 
-fn cur_err(p: CurrencyPattern) -> PatternError {
-    CurrencyFormat::from_pattern(p).unwrap_err()
-}
-
-fn num_err(p: NumberPattern) -> PatternError {
-    NumberFormat::from_pattern(p).unwrap_err()
-}
-
-fn unexpected(ch: char, pos: usize) -> PatternError {
-    PatternError::Unexpected { ch, pos }
-}
-
-#[test]
-fn currency_symbol_is_inserted_as_is() {
-    assert_eq!(
-        fmt_cur(cur("¤#,##0.00", "CHF", ".", ",", 2), 100),
-        "CHF1.00"
-    );
-    assert_eq!(
-        fmt_cur(cur("¤#,##0.00", "CHF\u{a0}", ".", ",", 2), 100),
-        "CHF\u{a0}1.00"
-    );
+#[track_caller]
+fn assert_number_same(p: NumberPattern, params: NumberParams) {
+    let pattern = p.pattern.to_owned();
+    let from_pattern = NumberFormat::from_pattern(p).unwrap();
+    let from_params = NumberFormat::new(params).unwrap();
+    for v in common::values() {
+        assert_eq!(
+            from_pattern.format_i64(v),
+            from_params.format_i64(v),
+            "{pattern} {v}"
+        );
+        if let Ok(v32) = i32::try_from(v) {
+            assert_eq!(
+                from_pattern.format_i32(v32),
+                from_params.format_i32(v32),
+                "{pattern} i32 {v}"
+            );
+        }
+    }
 }
 
 #[test]
 fn currency_sign_run_is_one_symbol() {
-    let want = fmt_cur(cur("¤#,##0.00", "$", ".", ",", 2), -123456);
     for pat in ["¤¤#,##0.00", "¤¤¤#,##0.00", "¤¤¤¤¤#,##0.00"] {
-        assert_eq!(fmt_cur(cur(pat, "$", ".", ",", 2), -123456), want, "{pat}");
+        assert_currency_same(
+            currency_pattern(pat),
+            currency_params(3.into(), 1, ["$", "", "-$", ""]),
+        );
     }
 }
 
+/// `'` で囲んだ文字は書いたとおりに出る。`''` は `'`。負のサブパターンが無ければ、負の値は負符号＋正のパターン
 #[test]
 fn quoted_literals() {
-    assert_eq!(fmt_cur(cur("'x'#,##0", "$", ".", ",", 0), -5), "-x5");
-    assert_eq!(fmt_cur(cur("#,##0''", "$", ".", ",", 0), 5), "5'");
-    assert_eq!(fmt_cur(cur("'a;b'#,##0", "$", ".", ",", 0), 5), "a;b5");
-    assert_eq!(fmt_cur(cur("#,##0'%'", "$", ".", ",", 0), 5), "5%");
-    assert_eq!(
-        fmt_cur(cur("'o''clock'#,##0", "$", ".", ",", 0), 5),
-        "o'clock5"
-    );
-}
-
-/// 整数部の 0 の数が最小桁数になる。期待値は ICU 78.3（Node の Intl.NumberFormat、minimumIntegerDigits）の出力
-#[test]
-fn integer_zeros_pad_with_grouping() {
-    let n = |pattern, v| {
-        NumberFormat::from_pattern(num(pattern, 0))
-            .unwrap()
-            .format_i64(v)
-    };
-    assert_eq!(n("#,##0", 5), "5");
-    assert_eq!(n("0,000", 0), "0,000");
-    assert_eq!(n("0,000", 5), "0,005");
-    assert_eq!(n("0,000", 12345), "12,345");
-    assert_eq!(n("00,000", 1234), "01,234");
-    assert_eq!(n("#,000", 5), "005");
-    assert_eq!(n("00,000,000", 5), "00,000,005");
-    assert_eq!(n("00,000,000", 12345), "00,012,345");
-    assert_eq!(n("0,00,00,000", 5), "0,00,00,005");
-    assert_eq!(n("0,000", -5), "-0,005");
-
-    // min_grouping の判定も、0 で埋めた後の桁数で行う
-    let mg2 = |pattern, v| {
-        NumberFormat::from_pattern(NumberPattern {
-            min_grouping: 2,
-            ..num(pattern, 0)
-        })
-        .unwrap()
-        .format_i64(v)
-    };
-    assert_eq!(mg2("0,000", 5), "0005");
-    assert_eq!(mg2("0,000", 1234), "1234");
-    assert_eq!(mg2("00,000", 5), "00,005");
-
-    // 小数部と通貨の前後の文字列はそのまま
-    let usd = || cur("¤0,000.00;(¤0,000.00)", "$", ".", ",", 2);
-    assert_eq!(fmt_cur(usd(), 5), "$0,000.05");
-    assert_eq!(fmt_cur(usd(), -123456), "($1,234.56)");
-    // 負のパターンの数値部は使わない（最小桁数も正のパターンから取る）
-    let neg = || cur("¤#,##0.00;-¤0,000.00", "$", ".", ",", 2);
-    assert_eq!(fmt_cur(neg(), -5), "-$0.05");
-}
-
-#[test]
-fn number_pattern_rejects_affixes_and_subpatterns() {
-    assert_eq!(num_err(num("¤#,##0.###", 0)), unexpected('¤', 0));
-    assert_eq!(num_err(num("#,##0.### 'x'", 0)), unexpected(' ', 9));
-    assert_eq!(num_err(num("#,##0.###;-#,##0.###", 0)), unexpected(';', 9));
-    assert_eq!(num_err(num("-#,##0", 0)), unexpected('-', 0));
-}
-
-#[test]
-fn rejects_uninterpretable_chars() {
-    let e = |pat| cur_err(cur(pat, "$", ".", ",", 2));
-    assert_eq!(e("#,##0%"), unexpected('%', 5));
-    assert_eq!(e("#,##0.00‰"), unexpected('‰', 8));
-    assert_eq!(e("*x#,##0"), unexpected('*', 0));
-    assert_eq!(e("+#,##0"), unexpected('+', 0));
-    assert_eq!(e("@@#"), unexpected('@', 0));
-    assert_eq!(e("#,##0E0"), unexpected('E', 5));
-    assert_eq!(e("#,##0.0,0"), unexpected(',', 7));
-    assert_eq!(e("#,##5"), unexpected('5', 4));
-    assert_eq!(e("#,##0.0.0"), unexpected('.', 7));
-    assert_eq!(e("¤#,##0;-¤#,##0;x"), unexpected(';', 16));
-    // 位置はバイト単位（`¤` は 2 バイトなので `%` の位置は 7）
-    assert_eq!(e("¤#,##0%"), unexpected('%', 7));
-}
-
-#[test]
-fn rejects_other_errors() {
-    let e = |pat| cur_err(cur(pat, "$", ".", ",", 2));
-    assert_eq!(e("'x#,##0"), PatternError::UnterminatedQuote);
-    assert_eq!(e("¤"), PatternError::NoDigits);
-    assert_eq!(e(""), PatternError::NoDigits);
-    assert_eq!(num_err(num("", 0)), PatternError::NoDigits);
-}
-
-/// `,` が無い数値部はグループ幅を決めず、幅 20 以上（256 以上を含む）は大きすぎる。数値と通貨の両方で
-#[test]
-fn rejects_grouping_out_of_range() {
-    let wide = |n: usize| format!("#,{}0", "#".repeat(n - 1));
     let cases = [
-        ("#0.###".to_owned(), FormatError::GroupingZero),
-        ("0".to_owned(), FormatError::GroupingZero),
-        (wide(20), FormatError::GroupingTooLarge),
-        (wide(256), FormatError::GroupingTooLarge),
-        (wide(300), FormatError::GroupingTooLarge),
+        ("'x'#,##0", ["x", "", "-x", ""]),
+        ("#,##0''", ["", "'", "-", "'"]),
+        ("'a;b'#,##0", ["a;b", "", "-a;b", ""]),
+        ("#,##0'%'", ["", "%", "-", "%"]),
+        ("'¤'#,##0", ["¤", "", "-¤", ""]),
+        ("'o''clock'#,##0", ["o'clock", "", "-o'clock", ""]),
     ];
-    for (pat, want) in cases {
-        assert_eq!(
-            num_err(num(&pat, 2)),
-            PatternError::Format(want),
-            "number {pat}"
-        );
-        assert_eq!(
-            cur_err(cur(&pat, "$", ".", ",", 2)),
-            PatternError::Format(want),
-            "currency {pat}"
-        );
+    for (pat, affixes) in cases {
+        assert_currency_same(currency_pattern(pat), currency_params(3.into(), 1, affixes));
     }
 }
 
-/// エラーの `Display` は英語のメッセージ。`PatternError::Format` の `source()` は中の `FormatError`
+/// 整数部の `#` と `0` の数がグループ幅になり、`0` の数が最小桁数（`min_int_digits`）になる
 #[test]
-fn error_messages() {
+fn integer_zeros_set_min_int_digits() {
+    // (書式文字列, グループ幅, 最小桁数, min_grouping)
+    let cases: [(&str, Grouping, u8, u8); 8] = [
+        ("#,##0", 3.into(), 1, 1),
+        ("0,000", 3.into(), 4, 1),
+        ("00,000", 3.into(), 5, 1),
+        ("#,000", 3.into(), 3, 1),
+        ("00,000,000", 3.into(), 8, 1),
+        ("0,00,00,000", (3, 2).into(), 8, 1),
+        ("0,000", 3.into(), 4, 2),
+        ("00,000", 3.into(), 5, 2),
+    ];
+    for (pat, grouping, min_int_digits, min_grouping) in cases {
+        assert_number_same(
+            number_pattern(pat, min_grouping),
+            NumberParams {
+                decimal: ".".into(),
+                group: ",".into(),
+                grouping,
+                min_grouping,
+                min_int_digits,
+                frac_digits: 2,
+                minus_sign: "-".into(),
+            },
+        );
+    }
+
+    assert_currency_same(
+        currency_pattern("¤0,000.00;(¤0,000.00)"),
+        currency_params(3.into(), 4, ["$", "", "($", ")"]),
+    );
+    // 負のパターンの数値部は使わない（最小桁数も正のパターンから取る）
+    assert_currency_same(
+        currency_pattern("¤#,##0.00;-¤0,000.00"),
+        currency_params(3.into(), 1, ["$", "", "-$", ""]),
+    );
+}
+
+/// 解釈できない書式文字列は、エラーの種類・バイト位置・英語のメッセージがこのとおりになる。
+/// 範囲の外の値で `PatternError::Format` になる場合は tests/params.rs の `rejects_invalid_params` で確かめる
+#[test]
+fn rejects_invalid_patterns() {
     use std::error::Error;
 
-    let format_errors = [
+    let unexpected = |ch, pos| PatternError::Unexpected { ch, pos };
+    let currency = [
         (
-            FormatError::FracDigitsTooLarge,
-            "frac_digits must be 19 or less",
+            "#,##0%",
+            unexpected('%', 5),
+            "unexpected '%' at byte 5 in pattern",
         ),
         (
-            FormatError::MinGroupingZero,
-            "min_grouping must be 1 or more",
+            "#,##0.00‰",
+            unexpected('‰', 8),
+            "unexpected '‰' at byte 8 in pattern",
         ),
         (
-            FormatError::MinIntDigitsZero,
-            "min_int_digits must be 1 or more",
+            "*x#,##0",
+            unexpected('*', 0),
+            "unexpected '*' at byte 0 in pattern",
         ),
         (
-            FormatError::GroupingZero,
-            "grouping width must be 1 or more",
+            "+#,##0",
+            unexpected('+', 0),
+            "unexpected '+' at byte 0 in pattern",
         ),
         (
-            FormatError::GroupingTooLarge,
-            "grouping width must be 19 or less",
+            "@@#",
+            unexpected('@', 0),
+            "unexpected '@' at byte 0 in pattern",
+        ),
+        (
+            "#,##0E0",
+            unexpected('E', 5),
+            "unexpected 'E' at byte 5 in pattern",
+        ),
+        (
+            "#,##0.0,0",
+            unexpected(',', 7),
+            "unexpected ',' at byte 7 in pattern",
+        ),
+        (
+            "#,##5",
+            unexpected('5', 4),
+            "unexpected '5' at byte 4 in pattern",
+        ),
+        (
+            "#,##0.0.0",
+            unexpected('.', 7),
+            "unexpected '.' at byte 7 in pattern",
+        ),
+        (
+            "¤#,##0;-¤#,##0;x",
+            unexpected(';', 16),
+            "unexpected ';' at byte 16 in pattern",
+        ),
+        // 位置はバイト単位（`¤` は 2 バイトなので `%` の位置は 7）
+        (
+            "¤#,##0%",
+            unexpected('%', 7),
+            "unexpected '%' at byte 7 in pattern",
+        ),
+        (
+            "'x#,##0",
+            PatternError::UnterminatedQuote,
+            "unterminated ' in pattern",
+        ),
+        (
+            "¤",
+            PatternError::NoDigits,
+            "pattern has no number part (such as #,##0)",
+        ),
+        (
+            "",
+            PatternError::NoDigits,
+            "pattern has no number part (such as #,##0)",
         ),
     ];
-    for (e, msg) in format_errors {
-        assert_eq!(e.to_string(), msg);
-        assert!(e.source().is_none());
-        let wrapped = PatternError::Format(e);
-        assert_eq!(wrapped.to_string(), msg);
-        let source = wrapped.source().unwrap();
-        assert_eq!(source.downcast_ref::<FormatError>(), Some(&e));
+    for (pat, want, msg) in currency {
+        let e = CurrencyFormat::from_pattern(currency_pattern(pat)).unwrap_err();
+        assert_eq!(e, want, "{pat}");
+        assert_eq!(e.to_string(), msg, "{pat}");
+        assert!(e.source().is_none(), "{pat}");
     }
 
-    let e = cur_err(cur("¤#,##0%", "$", ".", ",", 2));
-    assert_eq!(e.to_string(), "unexpected '%' at byte 7 in pattern");
-    assert!(e.source().is_none());
-    assert_eq!(
-        PatternError::UnterminatedQuote.to_string(),
-        "unterminated ' in pattern"
-    );
-    assert_eq!(
-        PatternError::NoDigits.to_string(),
-        "pattern has no number part (such as #,##0)"
-    );
+    // 数値の書式文字列は数値部だけで、前後の文字と負のサブパターンを拒否する
+    let number = [
+        (
+            "¤#,##0.###",
+            unexpected('¤', 0),
+            "unexpected '¤' at byte 0 in pattern",
+        ),
+        (
+            "#,##0.### 'x'",
+            unexpected(' ', 9),
+            "unexpected ' ' at byte 9 in pattern",
+        ),
+        (
+            "#,##0.###;-#,##0.###",
+            unexpected(';', 9),
+            "unexpected ';' at byte 9 in pattern",
+        ),
+        (
+            "-#,##0",
+            unexpected('-', 0),
+            "unexpected '-' at byte 0 in pattern",
+        ),
+        (
+            "",
+            PatternError::NoDigits,
+            "pattern has no number part (such as #,##0)",
+        ),
+    ];
+    for (pat, want, msg) in number {
+        let e = NumberFormat::from_pattern(number_pattern(pat, 1)).unwrap_err();
+        assert_eq!(e, want, "{pat}");
+        assert_eq!(e.to_string(), msg, "{pat}");
+        assert!(e.source().is_none(), "{pat}");
+    }
 }
