@@ -19,7 +19,7 @@ pub fn reference(p: &CurrencyParams, v: i64) -> String {
     let digits: Vec<char> = int.chars().collect();
     for (i, c) in digits.iter().enumerate() {
         let from_right = digits.len() - i; // この桁を含めて右に残る桁数
-        if grouping && i > 0 && from_right >= pr && (from_right - pr).is_multiple_of(sc) {
+        if grouping && i > 0 && from_right >= pr && (from_right - pr) % sc == 0 {
             body.push_str(&p.group);
         }
         body.push(*c);
