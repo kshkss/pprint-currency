@@ -31,6 +31,16 @@ jobs:
         env:
           RUSTDOCFLAGS: --cfg docsrs -D warnings
 
+  # 書き出しの unsafe な書き込みを miri で確かめる（miri のときはテストの入力を減らしている）
+  miri:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri
+      - run: cargo miri test --all-features
+
   # no_std（alloc あり）のターゲットで、feature のすべての組み合わせがビルドできることを確かめる
   no-std:
     runs-on: ubuntu-latest
