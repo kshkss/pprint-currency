@@ -32,14 +32,18 @@ jobs:
           RUSTDOCFLAGS: --cfg docsrs -D warnings
 
   # 書き出しの unsafe な書き込みを miri で確かめる（miri のときはテストの入力を減らしている）
+  # 生ポインタで書くので、ポインタの出所の誤りも見つけられるよう strict provenance で回す
   miri:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@nightly
         with:
           components: miri
       - run: cargo miri test --all-features
+        env:
+          MIRIFLAGS: -Zmiri-strict-provenance
 
   # no_std（alloc あり）のターゲットで、feature のすべての組み合わせがビルドできることを確かめる
   no-std:
