@@ -10,23 +10,36 @@ use hypertext::{Buffer, Renderable, context::Node};
 
 use crate::{CurrencyFormat, Encoding, NumberFormat, affix_len, max_len, sealed};
 
-/// 部品を HTML（本文）向けにエスケープ済み。[`NumberFormat::encode_html`] / [`CurrencyFormat::encode_html`] で作る
+/// 部品を HTML の本文向けにエスケープした符号化。
+///
+/// この符号化の書式は [`NumberFormat::encode_html`] / [`CurrencyFormat::encode_html`] で作る。
+/// 書き出した文字列は要素の本文に入れるためのもので、属性値には使えない。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Html;
 impl sealed::Sealed for Html {}
 impl Encoding for Html {}
 
-/// HTML 用の書式と値の組。hypertext のテンプレートにそのまま埋め込める
+/// HTML 用の書式と値の組。hypertext のテンプレートに埋め込める [`Renderable`]。
+///
+/// この `struct` は、[`Html`] の書式の `with_i32` / `with_i64` で作る。
 ///
 /// ```
 /// use hypertext::prelude::*;
 /// use pprint_currency::{CurrencyFormat, CurrencyParams};
 ///
 /// let jpy = CurrencyFormat::new(CurrencyParams {
-///     decimal: ".".into(), group: ",".into(), grouping: 3.into(), min_grouping: 1, frac_digits: 0,
-///     positive_prefix: "￥".into(), positive_suffix: "".into(),
-///     negative_prefix: "-￥".into(), negative_suffix: "".into(),
-/// }).unwrap().encode_html();
+///     decimal: ".".into(),
+///     group: ",".into(),
+///     grouping: 3.into(),
+///     min_grouping: 1,
+///     frac_digits: 0,
+///     positive_prefix: "￥".into(),
+///     positive_suffix: "".into(),
+///     negative_prefix: "-￥".into(),
+///     negative_suffix: "".into(),
+/// })
+/// .unwrap()
+/// .encode_html();
 /// let html = maud! { td { (jpy.with_i64(-1234567)) } }.render();
 /// assert_eq!(html.as_inner(), "<td>-￥1,234,567</td>");
 /// ```
@@ -48,7 +61,10 @@ fn escape(s: Cow<'_, str>) -> Cow<'_, str> {
 }
 
 impl<'a> NumberFormat<'a> {
-    /// 部品（小数点・区切り・負符号）を HTML エスケープした書式に変換する
+    /// 部品（小数点・桁区切り・負符号）を HTML の本文向けにエスケープした書式に変換する。
+    ///
+    /// エスケープの規則は hypertext の本文と同じで、`&`・`<`・`>` を文字参照にする。
+    /// エスケープはこの変換のときだけ行い、書き出すときには行わない。
     pub fn encode_html(self) -> NumberFormat<'a, Html> {
         let (decimal, group, minus_sign) = (
             escape(self.decimal),
@@ -71,7 +87,31 @@ impl<'a> NumberFormat<'a> {
 }
 
 impl<'a> CurrencyFormat<'a> {
-    /// 部品（小数点・区切り・前後の文字列）を HTML エスケープした書式に変換する
+    /// 部品（小数点・桁区切り・前後の文字列）を HTML の本文向けにエスケープした書式に変換する。
+    ///
+    /// エスケープの規則は hypertext の本文と同じで、`&`・`<`・`>` を文字参照にする。
+    /// エスケープはこの変換のときだけ行い、書き出すときには行わない。
+    ///
+    /// ```
+    /// use hypertext::prelude::*;
+    /// use pprint_currency::{CurrencyFormat, CurrencyParams};
+    ///
+    /// let f = CurrencyFormat::new(CurrencyParams {
+    ///     decimal: ".".into(),
+    ///     group: ",".into(),
+    ///     grouping: 3.into(),
+    ///     min_grouping: 1,
+    ///     frac_digits: 0,
+    ///     positive_prefix: "<".into(),
+    ///     positive_suffix: ">".into(),
+    ///     negative_prefix: "-<".into(),
+    ///     negative_suffix: ">".into(),
+    /// })?
+    /// .encode_html();
+    /// let html = maud! { span { (f.with_i64(1000)) } }.render();
+    /// assert_eq!(html.as_inner(), "<span>&lt;1,000&gt;</span>");
+    /// # Ok::<(), pprint_currency::FormatError>(())
+    /// ```
     pub fn encode_html(self) -> CurrencyFormat<'a, Html> {
         let (decimal, group) = (escape(self.decimal), escape(self.group));
         let [np, ns] = self.nonneg_affix.map(escape);
@@ -95,12 +135,12 @@ impl<'a> CurrencyFormat<'a> {
 macro_rules! impl_renderable {
     ($($Format:ident)*) => {$(
         impl<'a> $Format<'a, Html> {
-            /// 値（小数桁数をスケールとする整数）と組にして、テンプレートに埋め込めるようにする
+            /// 値（小数桁数をスケールとする整数）と組にして、テンプレートに埋め込めるようにする。
             pub fn with_i32(&self, value: i32) -> Formatted<'_, Self, i32> {
                 Formatted { format: self, value }
             }
 
-            /// 値（小数桁数をスケールとする整数）と組にして、テンプレートに埋め込めるようにする
+            /// 値（小数桁数をスケールとする整数）と組にして、テンプレートに埋め込めるようにする。
             pub fn with_i64(&self, value: i64) -> Formatted<'_, Self, i64> {
                 Formatted { format: self, value }
             }
