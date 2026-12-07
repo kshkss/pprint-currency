@@ -246,6 +246,39 @@ fn rejects_invalid_patterns() {
             unexpected(';', 16),
             "unexpected ';' at byte 16 in pattern",
         ),
+        // `,` は両側に `#` か `0` があるときだけ書ける。連続・末尾・先頭の `,` はその位置で拒否する
+        (
+            "#,,##0",
+            unexpected(',', 2),
+            "unexpected ',' at byte 2 in pattern",
+        ),
+        (
+            "#,##0,",
+            unexpected(',', 5),
+            "unexpected ',' at byte 5 in pattern",
+        ),
+        (
+            "#,##0,.00",
+            unexpected(',', 5),
+            "unexpected ',' at byte 5 in pattern",
+        ),
+        (
+            "¤,##0",
+            unexpected(',', 2),
+            "unexpected ',' at byte 2 in pattern",
+        ),
+        // グループ幅に使わない左側のグループも空にはできない
+        (
+            "#,,##,##0",
+            unexpected(',', 2),
+            "unexpected ',' at byte 2 in pattern",
+        ),
+        // 負の書式の数値部も同じ
+        (
+            "¤#,##0;¤#,,##0",
+            unexpected(',', 12),
+            "unexpected ',' at byte 12 in pattern",
+        ),
         // 位置はバイト単位（`¤` は 2 バイトなので `%` の位置は 7）
         (
             "¤#,##0%",
@@ -296,6 +329,11 @@ fn rejects_invalid_patterns() {
             "-#,##0",
             unexpected('-', 0),
             "unexpected '-' at byte 0 in pattern",
+        ),
+        (
+            ",##0",
+            unexpected(',', 0),
+            "unexpected ',' at byte 0 in pattern",
         ),
         (
             "",

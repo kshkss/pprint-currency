@@ -90,8 +90,10 @@ pub struct NumberPattern<'a> {
 /// The number part is restricted. In the integer part, `#` must come before `0`, and there must be
 /// at least one `0`. In the fraction part, `0` must come before `#`, as in `"#,##0.0#"`. Patterns
 /// that break this order, such as `"#,#0#"`, `"#,##0.#0"` and `"#,##"`, fail. The integer part can
-/// have at most 255 `0`s; the 256th `0` fails with [`PatternError::Unexpected`]. A pattern whose
-/// number part has no `,`, such as `"¤#0.00"`, does not define a grouping size and fails with
+/// have at most 255 `0`s; the 256th `0` fails with [`PatternError::Unexpected`]. A `,` must have a
+/// `#` or `0` on each side: patterns such as `"#,,##0"`, `"#,##0,"` and `",##0"` fail with
+/// [`PatternError::Unexpected`] at that `,`. A pattern whose number part has no `,`, such as
+/// `"¤#0.00"`, does not define a grouping size and fails with
 /// [`PatternError::Format`]`(`[`FormatError::GroupingZero`]`)`.
 ///
 /// A negative pattern can follow `;`, as in `"¤#,##0.00;(¤#,##0.00)"`. Only its prefix and suffix
@@ -193,6 +195,7 @@ impl<'a> NumberFormat<'a> {
     /// - the pattern contains an unsupported character (`%`, `E` for exponents, `*` for padding,
     ///   any character after the number part, and so on): [`PatternError::Unexpected`]
     /// - the integer part has more than 255 `0`s: [`PatternError::Unexpected`] at the 256th `0`
+    /// - a `,` does not have a `#` or `0` on each side: [`PatternError::Unexpected`] at that `,`
     /// - a `'` is not closed: [`PatternError::UnterminatedQuote`]
     /// - there is no number part (such as `#,##0`, which contains a `0`): [`PatternError::NoDigits`]
     /// - the number part has no `,`, or a part is out of range (the same conditions as
@@ -249,6 +252,7 @@ impl<'a> CurrencyFormat<'a> {
     /// - the pattern contains an unsupported character (`%`, `E` for exponents, `*` for padding,
     ///   and so on): [`PatternError::Unexpected`]
     /// - the integer part has more than 255 `0`s: [`PatternError::Unexpected`] at the 256th `0`
+    /// - a `,` does not have a `#` or `0` on each side: [`PatternError::Unexpected`] at that `,`
     /// - a `'` is not closed: [`PatternError::UnterminatedQuote`]
     /// - there is no number part (such as `#,##0`, which contains a `0`): [`PatternError::NoDigits`]
     /// - the number part has no `,`, or a part is out of range (the same conditions as
@@ -415,6 +419,7 @@ impl<'s> Scanner<'s> {
     fn number(&mut self) -> Result<(Grouping, u8), PatternError> {
         let start = self.pos;
         let mut zeros: u8 = 0;
+        let mut prev: Option<char> = None;
         while let Some((pos, c)) = self.peek() {
             match c {
                 '#' if zeros == 0 => {}
@@ -424,11 +429,23 @@ impl<'s> Scanner<'s> {
                         .checked_add(1)
                         .ok_or(PatternError::Unexpected { ch: c, pos })?;
                 }
+                // `,` は両側に `#` か `0` があるときだけ書ける（空のグループを作らない）
+                ',' if matches!(prev, None | Some(',')) => {
+                    return Err(PatternError::Unexpected { ch: c, pos });
+                }
                 ',' => {}
                 '#' | '1'..='9' | '@' => return Err(PatternError::Unexpected { ch: c, pos }),
                 _ => break,
             }
+            prev = Some(c);
             self.next();
+        }
+        if prev == Some(',') {
+            // 末尾の `,`（`,` は 1 バイト）
+            return Err(PatternError::Unexpected {
+                ch: ',',
+                pos: self.pos - 1,
+            });
         }
         if zeros == 0 {
             return Err(match self.peek() {
@@ -456,7 +473,8 @@ impl<'s> Scanner<'s> {
     }
 }
 
-/// 整数部（例: `"#,##,##0"`）のグループ幅。`,` が無ければ幅 0 を返す（`new` で `FormatError::GroupingZero` になる）
+/// 整数部（例: `"#,##,##0"`）のグループ幅。空のグループは `Scanner::number` で弾いてある。
+/// `,` が無ければ幅 0 を返す（`new` で `FormatError::GroupingZero` になる）
 fn grouping(integer: &str) -> Grouping {
     let parts: Vec<&str> = integer.split(',').collect();
     let n = parts.len();
