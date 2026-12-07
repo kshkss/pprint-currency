@@ -163,6 +163,31 @@ fn integer_zeros_set_min_int_digits() {
     );
 }
 
+/// 整数部の `0` は 255 個まで。256 個目の `0` で `PatternError::Unexpected` になる
+#[test]
+fn integer_zeros_at_most_255() {
+    // `0` を n 個並べ、右の 3 個をグループにした書式文字列（`"00…0,000"`）
+    let zeros = |n: usize| format!("{},000", "0".repeat(n - 3));
+
+    let pat = zeros(255);
+    assert_currency_same(
+        currency_pattern(&pat),
+        currency_params(3.into(), 255, ["", "", "-", ""]),
+    );
+
+    let pat = zeros(256);
+    // 256 個目の `0` は最後の文字
+    let want = PatternError::Unexpected {
+        ch: '0',
+        pos: pat.len() - 1,
+    };
+    let e = CurrencyFormat::from_pattern(currency_pattern(&pat)).unwrap_err();
+    assert_eq!(e, want);
+    assert_eq!(e.to_string(), "unexpected '0' at byte 256 in pattern");
+    let e = NumberFormat::from_pattern(number_pattern(&pat, 1)).unwrap_err();
+    assert_eq!(e, want);
+}
+
 /// 解釈できない書式文字列は、エラーの種類・バイト位置・英語のメッセージがこのとおりになる。
 /// 範囲の外の値で `PatternError::Format` になる場合は tests/params.rs の `rejects_invalid_params` で確かめる
 #[test]

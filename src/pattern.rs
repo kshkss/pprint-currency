@@ -87,10 +87,11 @@ pub struct NumberPattern<'a> {
 /// `5`. In the fraction part, `#` and `0` are not distinguished: the number of fraction digits comes
 /// from `frac_digits`, not from the pattern.
 ///
-/// The order of `#` and `0` is restricted. In the integer part, `#` must come before `0`, and there
-/// must be at least one `0`. In the fraction part, `0` must come before `#`, as in `"#,##0.0#"`.
-/// Patterns that break this order, such as `"#,#0#"`, `"#,##0.#0"` and `"#,##"`, fail. A pattern
-/// whose number part has no `,`, such as `"¤#0.00"`, does not define a grouping size and fails with
+/// The number part is restricted. In the integer part, `#` must come before `0`, and there must be
+/// at least one `0`. In the fraction part, `0` must come before `#`, as in `"#,##0.0#"`. Patterns
+/// that break this order, such as `"#,#0#"`, `"#,##0.#0"` and `"#,##"`, fail. The integer part can
+/// have at most 255 `0`s; the 256th `0` fails with [`PatternError::Unexpected`]. A pattern whose
+/// number part has no `,`, such as `"¤#0.00"`, does not define a grouping size and fails with
 /// [`PatternError::Format`]`(`[`FormatError::GroupingZero`]`)`.
 ///
 /// A negative pattern can follow `;`, as in `"¤#,##0.00;(¤#,##0.00)"`. Only its prefix and suffix
@@ -142,7 +143,7 @@ pub struct CurrencyPattern<'a> {
 /// Returned by [`NumberFormat::from_pattern`] / [`CurrencyFormat::from_pattern`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PatternError {
-    /// The pattern contains the unsupported character `ch` at byte offset `pos`.
+    /// The pattern has the character `ch` at byte offset `pos`, where it is not allowed.
     Unexpected { ch: char, pos: usize },
     /// A `'` in the pattern is not closed.
     UnterminatedQuote,
@@ -191,6 +192,7 @@ impl<'a> NumberFormat<'a> {
     ///
     /// - the pattern contains an unsupported character (`%`, `E` for exponents, `*` for padding,
     ///   any character after the number part, and so on): [`PatternError::Unexpected`]
+    /// - the integer part has more than 255 `0`s: [`PatternError::Unexpected`] at the 256th `0`
     /// - a `'` is not closed: [`PatternError::UnterminatedQuote`]
     /// - there is no number part (such as `#,##0`, which contains a `0`): [`PatternError::NoDigits`]
     /// - the number part has no `,`, or a part is out of range (the same conditions as
@@ -246,6 +248,7 @@ impl<'a> CurrencyFormat<'a> {
     ///
     /// - the pattern contains an unsupported character (`%`, `E` for exponents, `*` for padding,
     ///   and so on): [`PatternError::Unexpected`]
+    /// - the integer part has more than 255 `0`s: [`PatternError::Unexpected`] at the 256th `0`
     /// - a `'` is not closed: [`PatternError::UnterminatedQuote`]
     /// - there is no number part (such as `#,##0`, which contains a `0`): [`PatternError::NoDigits`]
     /// - the number part has no `,`, or a part is out of range (the same conditions as
@@ -415,7 +418,12 @@ impl<'s> Scanner<'s> {
         while let Some((pos, c)) = self.peek() {
             match c {
                 '#' if zeros == 0 => {}
-                '0' => zeros = zeros.saturating_add(1),
+                // 最小桁数は u8 なので、256 個目の `0` は受け付けない
+                '0' => {
+                    zeros = zeros
+                        .checked_add(1)
+                        .ok_or(PatternError::Unexpected { ch: c, pos })?;
+                }
                 ',' => {}
                 '#' | '1'..='9' | '@' => return Err(PatternError::Unexpected { ch: c, pos }),
                 _ => break,
