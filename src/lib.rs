@@ -284,6 +284,7 @@ impl Encoding for Plain {}
 /// Returned by [`NumberFormat::new`] / [`CurrencyFormat::new`]. `from_pattern` returns it wrapped in
 /// [`PatternError::Format`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FormatError {
     /// The number of fraction digits is greater than 19.
     FracDigitsTooLarge,

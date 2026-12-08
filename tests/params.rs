@@ -304,6 +304,7 @@ fn rejects_invalid_params() {
             FormatError::MinIntDigitsZero => "min_int_digits must be 1 or more",
             FormatError::GroupingZero => "grouping width must be 1 or more",
             FormatError::GroupingTooLarge => "grouping width must be 19 or less",
+            _ => unreachable!("{want:?}"),
         };
         for e in [
             NumberFormat::new(spec.number_params()).unwrap_err(),

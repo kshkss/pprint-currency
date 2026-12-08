@@ -144,6 +144,7 @@ pub struct CurrencyPattern<'a> {
 ///
 /// Returned by [`NumberFormat::from_pattern`] / [`CurrencyFormat::from_pattern`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PatternError {
     /// The pattern has the character `ch` at byte offset `pos`, where it is not allowed.
     Unexpected { ch: char, pos: usize },
