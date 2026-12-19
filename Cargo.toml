@@ -6,7 +6,7 @@ rust-version = "1.85"
 description = "Formats fixed-point numbers represented as integers with locale-specific separators and currency symbols"
 repository = "https://github.com/kshkss/pprint-currency"
 license = "MIT"
-exclude = [".github"]
+exclude = [".github", "tools"]
 keywords = ["currency", "number", "formatting", "separator", "thousands"]
 categories = ["value-formatting", "internationalization", "localization", "no-std"]
 
